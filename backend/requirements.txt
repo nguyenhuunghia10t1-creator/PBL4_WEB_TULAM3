@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+pymodbus>=3.6
+python-socketio
+pyyaml
+influxdb-client
+python-dotenv
+pydantic-settings

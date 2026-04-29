@@ -1,0 +1,410 @@
+version: 1
+
+plant:
+  name: "Solar PV HMI"
+  timezone: "Asia/Ho_Chi_Minh"
+  installed_capacity_kwp: 16.0
+  performance_ratio_expected: 0.75
+  total_power_formula: "SDM_P_Total + INV4_Pac"
+  total_energy_formula: "SDM_E_Total + INV4_Energy"
+  # ⚠️ sdm_energy_mode: confirm SDM630 measurement direction via commissioning before selecting this value.
+  # total_kwh = register 30343 (Import+Export), use when system only generates in one direction.
+  # If both import/export exist, use export_wh or import_wh after confirming meter polarity.
+  sdm_energy_mode: "total_kwh"  # total_kwh | import_wh | export_wh — VERIFY on commissioning
+
+modbus_defaults:
+  timeout_ms: 3000
+  retries: 2
+  byte_order: "big"
+  word_order: "big"
+
+devices:
+  - id: "INV1"
+    type: "sma_inverter"
+    ip: "192.168.10.31"
+    port: 502
+    slave_id: 126
+    protocol: "modbus_tcp_sunspec"
+    function_code: 3
+    polling_interval_ms: 2000
+
+  - id: "INV2"
+    type: "sma_inverter"
+    ip: "192.168.10.32"
+    port: 502
+    slave_id: 126
+    protocol: "modbus_tcp_sunspec"
+    function_code: 3
+    polling_interval_ms: 2000
+
+  - id: "INV3"
+    type: "sma_inverter"
+    ip: "192.168.10.33"
+    port: 502
+    slave_id: 126
+    protocol: "modbus_tcp_sunspec"
+    function_code: 3
+    polling_interval_ms: 2000
+
+  - id: "INV4"
+    type: "sma_inverter"
+    ip: "192.168.10.34"
+    port: 502
+    slave_id: 126
+    protocol: "modbus_tcp_sunspec"
+    function_code: 3
+    polling_interval_ms: 2000
+
+  - id: "SDM630"
+    type: "power_meter"
+    ip: "192.168.10.21"
+    port: 502
+    slave_id: 2
+    protocol: "modbus_tcp_to_rtu"
+    function_code: 4
+    polling_interval_ms: 2000
+    energy_mode: "total_kwh"
+
+  - id: "PVmet75"
+    type: "weather_station"
+    ip: "192.168.10.23"
+    port: 502
+    slave_id: 60
+    protocol: "modbus_tcp_to_rtu_sunspec"
+    function_code: 3
+    polling_interval_ms: 5000
+    # ⚠️ irradiance_source: confirm via commissioning — read both 40085 and 40086
+    # simultaneously and compare with real sunlight to choose the correct source.
+    irradiance_source: "poa"  # poa | ghi — VERIFY on commissioning
+    poa_register: 40086       # Plane-of-Array, pymodbus addr 85
+    ghi_register: 40085       # Global Horizontal, pymodbus addr 84
+
+register_groups:
+  sma_inverter:
+    - tag: "{device}_Iac"
+      register: 40189
+      address: 188
+      fc: 3
+      quantity: 1
+      data_type: "uint16"
+      signed_value: false
+      scale_register: 40192
+      scale_address: 191
+      unit: "A"
+
+    - tag: "{device}_Uac"
+      register: 40196
+      address: 195
+      fc: 3
+      quantity: 1
+      data_type: "uint16"
+      signed_value: false
+      scale_register: 40199
+      scale_address: 198
+      unit: "V"
+
+    - tag: "{device}_Pac"
+      register: 40200
+      address: 199
+      fc: 3
+      quantity: 1
+      data_type: "int16"
+      signed_value: true
+      scale_register: 40201
+      scale_address: 200
+      source_unit: "W"
+      display_unit: "kW"
+      display_scale: 0.001
+
+    - tag: "{device}_Freq"
+      register: 40202
+      address: 201
+      fc: 3
+      quantity: 1
+      data_type: "uint16"
+      signed_value: false
+      scale_register: 40203
+      scale_address: 202
+      unit: "Hz"
+
+    - tag: "{device}_Energy"
+      register: 40210
+      address: 209
+      fc: 3
+      quantity: 2
+      data_type: "acc32"
+      scale_register: 40212
+      scale_address: 211
+      source_unit: "Wh"
+      display_unit: "kWh"
+      display_scale: 0.001
+
+    - tag: "{device}_Alarm"
+      register: 40226
+      address: 225
+      fc: 3
+      quantity: 2
+      data_type: "uint32"
+      unit: "bitmask"
+
+    - tag: "{device}_PVConn"
+      register: 40300
+      address: 299
+      fc: 3
+      quantity: 1
+      data_type: "uint16"
+      signed_value: false
+      unit: "enum"
+
+    - tag: "{device}_Idc"
+      register: 40641
+      address: 640
+      fc: 3
+      quantity: 1
+      data_type: "uint16"
+      signed_value: false
+      scale_register: 40624
+      scale_address: 623
+      unit: "A"
+
+    - tag: "{device}_Udc"
+      register: 40642
+      address: 641
+      fc: 3
+      quantity: 1
+      data_type: "uint16"
+      signed_value: false
+      scale_register: 40625
+      scale_address: 624
+      unit: "V"
+
+    - tag: "{device}_Pdc_MPPT1"
+      register: 40643
+      address: 642
+      fc: 3
+      quantity: 1
+      data_type: "uint16"
+      signed_value: false
+      scale_register: 40626
+      scale_address: 625
+      source_unit: "W"
+      display_unit: "kW"
+      display_scale: 0.001
+      optional: true
+
+  sdm630:
+    - tag: "SDM_U_L1"
+      register: 30001
+      address: 0
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      unit: "V"
+
+    - tag: "SDM_U_L2"
+      register: 30003
+      address: 2
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      unit: "V"
+
+    - tag: "SDM_U_L3"
+      register: 30005
+      address: 4
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      unit: "V"
+
+    - tag: "SDM_I_L1"
+      register: 30007
+      address: 6
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      unit: "A"
+
+    - tag: "SDM_I_L2"
+      register: 30009
+      address: 8
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      unit: "A"
+
+    - tag: "SDM_I_L3"
+      register: 30011
+      address: 10
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      unit: "A"
+
+    - tag: "SDM_P_L1"
+      register: 30013
+      address: 12
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      source_unit: "W"
+      display_unit: "kW"
+      display_scale: 0.001
+
+    - tag: "SDM_P_L2"
+      register: 30015
+      address: 14
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      source_unit: "W"
+      display_unit: "kW"
+      display_scale: 0.001
+
+    - tag: "SDM_P_L3"
+      register: 30017
+      address: 16
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      source_unit: "W"
+      display_unit: "kW"
+      display_scale: 0.001
+
+    - tag: "SDM_P_Total"
+      register: 30053
+      address: 52
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      source_unit: "W"
+      display_unit: "kW"
+      display_scale: 0.001
+
+    - tag: "SDM_PF"
+      register: 30063
+      address: 62
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      unit: "-"
+
+    - tag: "SDM_Freq"
+      register: 30071
+      address: 70
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      unit: "Hz"
+
+    - tag: "SDM_E_Import"
+      register: 30073
+      address: 72
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      unit: "kWh"
+
+    - tag: "SDM_E_Export"
+      register: 30075
+      address: 74
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      unit: "kWh"
+
+    - tag: "SDM_E_Total"
+      register: 30343
+      address: 342
+      fc: 4
+      quantity: 2
+      data_type: "float32"
+      unit: "kWh"
+
+  pvmet75:
+    - tag: "PVmet_Ambient_Temp"
+      register: 40072
+      address: 71
+      fc: 3
+      quantity: 1
+      data_type: "int16"
+      signed_value: true
+      scale_factor: -1
+      unit: "degC"
+
+    - tag: "PVmet_Irradiance_GHI"
+      register: 40085
+      address: 84
+      fc: 3
+      quantity: 1
+      data_type: "uint16"
+      signed_value: false
+      scale_factor: 0
+      unit: "W/m2"
+
+    - tag: "PVmet_Irradiance_POA"
+      register: 40086
+      address: 85
+      fc: 3
+      quantity: 1
+      data_type: "uint16"
+      signed_value: false
+      scale_factor: 0
+      unit: "W/m2"
+
+    - tag: "PVmet_Module_Temp"
+      register: 40092
+      address: 91
+      fc: 3
+      quantity: 1
+      data_type: "int16"
+      signed_value: true
+      scale_factor: -1
+      unit: "degC"
+
+computed_tags:
+  - tag: "P_total"
+    unit: "kW"
+    formula: "SDM_P_Total + INV4_Pac"
+
+  - tag: "E_total"
+    unit: "kWh"
+    formula: "SDM_E_Total + INV4_Energy"
+
+  - tag: "PVmet_Irradiance"
+    unit: "W/m2"
+    formula: "PVmet_Irradiance_POA if pvmet75.irradiance_source == 'poa' else PVmet_Irradiance_GHI"
+
+  - tag: "{device}_Status"
+    unit: "-"
+    formula: "computed from last_successful_poll_at + {device}_PVConn + {device}_Alarm + {device}_Pac"
+
+  - tag: "System_Status"
+    formula: "computed_from_device_status_and_alarm_severity"
+
+  - tag: "Active_Alarm"
+    formula: "highest_severity_active_alarm"
+
+alarms:
+  ac_voltage:
+    warning_low_v: 209
+    warning_high_v: 231
+    delay_seconds: 10
+
+  frequency:
+    warning_low_hz: 49.5
+    warning_high_hz: 50.5
+    delay_seconds: 10
+
+  communication:
+    stale_multiplier: 2
+    offline_multiplier: 5
+
+  module_temperature:
+    warning_deg_c: 70
+    critical_deg_c: 85
+
+  low_power_high_irradiance:
+    irradiance_threshold_w_m2: 600
+    expected_power_ratio_threshold: 0.5
+    delay_seconds: 300

@@ -1,0 +1,216 @@
+# Session Notes — Solar PV HMI
+
+## Trạng thái hiện tại
+Giai đoạn 1 (Scaffold) đã HOÀN THÀNH.
+Giai đoạn 2 (Backend Modbus core) đã HOÀN THÀNH — 82/82 tests xanh (bao gồm Stage 2 bugfix round).
+Giai đoạn 3 (Backend API) đã HOÀN THÀNH — 164/164 tests xanh (82 Stage 2 + 82 Stage 3).
+
+## Files đã tạo
+- backend/app/modbus/decoders.py: DONE (Step 2.1, tests xanh: 26/26)
+- backend/app/modbus/client.py: DONE (Step 2.2, tests xanh: 7/7)
+- backend/app/modbus/register_map.py: DONE (Step 2.3, tests xanh: 17/17)
+- backend/app/modbus/device_status.py: DONE (Step 2.4, tests xanh: 11/11)
+- backend/app/modbus/poller.py: DONE (Step 2.5, tests xanh: 11/11)
+- backend/app/config.py: DONE (Step 3.1, tests xanh: 9/9)
+- backend/app/main.py: DONE (Step 3.5, tests xanh: 4/4 import smoke)
+- backend/app/realtime.py: DONE (Step 3.2, tests xanh: 30/30)
+- backend/app/influx_writer.py: DONE (Step 3.3, tests xanh: 10/10)
+- backend/app/history.py: DONE (Step 3.4, tests xanh: 29/29)
+- backend/device_config.yaml: DONE (đầy đủ IP, port, slave_id)
+- backend/requirements.txt: DONE
+- backend/Dockerfile: DONE
+- frontend/: DONE (Vite + React + TS scaffold)
+- frontend/src/types/hmi.ts: STUB
+- frontend/src/hooks/useRealtimeData.ts: STUB
+- docker-compose.yml: DONE
+
+## Roadmap — làm đúng thứ tự này
+
+### Giai đoạn 2 — Backend Modbus core — DONE
+Step 2.1: decoders.py — 5 pure functions + 2 PVmet helpers — DONE
+Step 2.2: client.py — pymodbus AsyncModbusTcpClient pool — DONE
+Step 2.3: register_map.py — load register groups từ device_config.yaml — DONE
+Step 2.4: device_status.py — in-memory state, stale/offline detection — DONE
+Step 2.5: poller.py — async polling loop, 1 task per device — DONE
+
+## Decisions made
+- Step 2.1: thêm 2 hàm helper cho PVmet75 (`decode_pvmet_int16_sf_minus1`,
+  `decode_pvmet_uint16_sf0`) bên cạnh 5 hàm bắt buộc; SunSpec NOT_IMPLEMENTED
+  sentinel `0x8000` được xử lý trong `decode_sunspec_scaled_value` (trả về
+  `None`) để cho caller phân biệt giá trị thật và sentinel.
+- Test runner: `py -3 -m pytest` (Python 3.14, pytest 9.0.3, pymodbus 3.7.3 đã
+  cài sẵn). Thêm `backend/conftest.py` để tự thêm `backend/` vào `sys.path`
+  cho import tuyệt đối `from app.modbus...` khi chạy pytest từ thư mục backend.
+- Step 2.2: client là một **pool keyed by `(ip, port)`** thay cho
+  `ModbusDeviceClient` per-device trong stub gốc — phù hợp với SDM630/PVmet75
+  qua RTU-over-TCP gateway (nhiều slave trên cùng 1 IP). Mỗi (ip, port) có 1
+  `asyncio.Lock` riêng để serialize Modbus frame trên cùng socket. Phân biệt
+  `ModbusReadError` (slave trả exception, không retry) vs `ModbusConnectionError`
+  (TCP/timeout, retry tối đa 3 lần với exponential backoff 0.1/0.2/0.4 s).
+- Step 2.3: loader chuẩn hoá `data_type` thành nội bộ `uint16_sf | int16_sf |
+  acc32_sf` khi entry yaml có `scale_address`. PVmet75 dùng `scale_factor`
+  literal (không phải register), giữ nguyên qua trường mới `scale_factor` trên
+  `RegisterDefinition`. Tag template `{device}_X` được substitute tại load time
+  vì `RegisterGroup` đã bound vào `device_id`. Các trường yaml ngoài 6 trường
+  bắt buộc của device đi vào `DeviceConfig.extras` (giữ `protocol`,
+  `function_code`, `irradiance_source`, `energy_mode`...).
+- Đã thêm `pyyaml` vào môi trường thử nghiệm (đã có sẵn trong
+  `backend/requirements.txt`).
+- Step 2.4: per-device `status` dùng bộ giá trị "Running" | "Stale" | "Offline"
+  theo `docs/system_architecture.md` §6 (KHÔNG dùng "Normal" | "Warning" |
+  "Fault" | "Offline" — bộ đó chỉ áp dụng cho `System_Status`, sẽ tính ở
+  poller). `get_state()` chấp nhận tham số `now` để test có thể bơm thời
+  gian xác định mà không cần mock `datetime`. Trả về defensive copy của
+  `DeviceState` để caller không vô tình mutate state nội bộ.
+- Step 2.5: poller bin-pack các register thành block đọc TCP tối thiểu, ràng
+  buộc data register và scale-factor register luôn ở **cùng một block** bằng
+  thuật toán "spanning interval" (mỗi register tạo 1 interval bao gồm cả
+  data lẫn SF; merge các interval cách nhau ≤ 8 thanh ghi và ≤ 125 regs/block
+  theo giới hạn FC03/04). Poller chỉ gọi update/mark_failed trên store —
+  KHÔNG emit Socket.IO, KHÔNG ghi InfluxDB (đã giữ cho Stage 3). Graceful
+  shutdown qua `asyncio.Event` + `asyncio.wait_for` để task ngủ giữa cycle
+  vẫn thoát ngay khi `stop()` được gọi.
+- Stage 2 bugfix round (2026-04-29) — DONE (82/82 tests xanh):
+  - `DeviceState.status` đổi tên thành `comm_status` để phân biệt rõ với
+    `INVx_Status` / `System_Status` (Stage 3 computed fields). `comm_status`
+    chỉ phản ánh trạng thái giao tiếp Modbus nội bộ ("Running"/"Stale"/"Offline").
+  - `register()` nhận tham số `expected_tags`; tags được khởi tạo `{tag: None}`
+    ngay tại registration nên caller luôn biết tập tags của device dù chưa poll.
+  - `mark_failed()` không còn đổi `last_update_at` (field đó chỉ set khi poll
+    thành công). `last_failure_at` ghi riêng thời điểm fail.
+  - `_poll_once()` validate `len(regs) == block.count`; nếu lệch → `mark_failed()`.
+  - `_poll_once()` theo dõi decode exceptions riêng; nếu TẤT CẢ tags fail bằng
+    exception → `mark_failed()` thay vì `update()` (tránh advance
+    `last_successful_poll_at` với data rỗng). `None` từ sentinel 0x8000 KHÔNG
+    tính là exception — đó là giá trị hợp lệ từ device.
+  - `_read()` trong client.py: `ModbusConnectionError` từ `_ensure_connected()`
+    (khi `connect()` trả False) đã được thêm vào clause catch retryable, nên
+    lần kết nối đầu thất bại cũng được retry đúng số lần.
+  - `decode_sunspec_scaled_value()` trả `None` khi `raw_sf == 0x8000` (SF
+    register NOT_IMPLEMENTED), tránh tính `10^-32768`.
+  - `ModbusDefaults` dataclass + `load_modbus_defaults()` đọc section
+    `modbus_defaults` từ YAML (timeout_ms, retries). Stage 3 sẽ dùng để
+    khởi tạo `ModbusClientPool` thay vì hardcode.
+  - Comment `# {device} is substituted at load time` thêm tại điểm substitution
+    trong `register_map.py`.
+  - `DeviceState` thêm field `expected_tags: tuple[str, ...]` (lưu tại
+    registration time). `_refresh_status_locked` khi offline dùng `expected_tags`
+    làm nguồn sự thật để null, không dùng `state.tags.keys()` — tránh bỏ sót
+    tag khi `update()` được gọi với tập tag ít hơn expected.
+- Stage 2 KPI computation (P_total, E_total, System_Status, Active_Alarm) —
+  **chưa tính** trong poller, sẽ chuyển sang module riêng ở Stage 3 vì cần
+  cross-device read (cần status snapshot tổng). Method `_compute_kpi` trong
+  stub gốc đã loại bỏ, sẽ tạo lại ở Stage 3 dưới dạng pure function nhận
+  `dict[device_id, DeviceState]`.
+
+## Decisions made — Stage 3 (2026-04-29)
+- **Cấu trúc module**: Tách thành 3 file thuần logic (`realtime.py`,
+  `influx_writer.py`, `history.py`) thay vì gom hết vào `main.py`. Giải quyết
+  mâu thuẫn giữa `system_architecture.md` §3 (vẽ poller ghi InfluxDB trực tiếp)
+  và Stage 2 bugfix decisions (poller chỉ update store, không emit/ghi).
+  → Theo session-notes (mới hơn, rõ ràng hơn): poller giữ nguyên; vòng
+  realtime trong `main.py` đọc snapshot store rồi gọi
+  `build_payload()` + `write_snapshot()`.
+- **Realtime cadence**: 1 Hz (`REALTIME_EMIT_INTERVAL_S = 1.0` trong
+  `main.py`). Nhanh hơn poll chậm nhất (5 s PVmet75), chậm hơn poll nhanh
+  nhất (2 s) → HMI cảm giác sống mà không lặp data. Cùng 1 vòng emit
+  Socket.IO + ghi Influx; không tách 2 cadence cho đơn giản.
+- **Sửa 4 sai lệch trong prompt Codex** so với docs:
+  1. **`INVx_Status` enum** giữ đúng 4 giá trị `Running|Standby|Fault|Offline`
+     theo `device_register_map_v1_5.md` §5.2 — KHÔNG bịa thêm
+     `Stale`/`Warning`. Khi `comm_status == Stale`, status được tính từ
+     dữ liệu cuối cùng (Pac > 0 → Running, Pac ≈ 0 → Standby). Trạng thái
+     "stale" hiện ra qua DEVICE_STALE alarm → System_Status = Warning.
+  2. **`PVmet_Status` enum**: dùng `Normal|Stale|Offline` theo ví dụ payload
+     `pvmet75.Status: "Normal"` ở §11.3 — không phải `Running|Stale|Offline`.
+  3. **`System_Status` cascade** đơn giản hoá thành 1 chuỗi:
+     ```
+     all comm_status == Offline                          → "Offline"
+     any active alarm severity ∈ {Fault, Critical}       → "Fault"
+     any active alarm severity == Warning                → "Warning"
+     otherwise                                           → "Normal"
+     ```
+     (DEVICE_OFFLINE = Fault → tự kéo lên Fault qua cascade alarm thay vì
+     check riêng "any device Offline → Fault".)
+  4. **`last_update_at`** đặt trong từng device object
+     (`inverters.INVx.last_update_at`, `sdm630.last_update_at`,
+     `pvmet75.last_update_at`) đúng §11.3 — KHÔNG có ở root payload.
+- **Alarm engine MVP** chỉ 3 code: `DEVICE_STALE` (Warning, mọi device stale),
+  `DEVICE_OFFLINE` (Fault, mọi device offline), `INVERTER_EVENT` (Warning,
+  inverter có `INVx_Alarm` ≠ 0 và đang online). Các alarm AC voltage / freq /
+  module temp / low_power_high_irradiance trong §9.2 sẽ thêm sau khi có data
+  thực tế (Stage 5/6).
+- **Alarm shape**: `{"code": str, "severity": str, "message": str,
+  "device_id": str | None}`. Sort theo severity desc (Critical > Fault >
+  Warning), tie break bằng `code` asc — output deterministic cho test.
+- **`Active_Alarm`** = alarms[0].message (top-of-list sau sort) hoặc `None`
+  nếu list rỗng. Trả message string đúng §4.1 ("severity cao nhất hoặc mới
+  nhất").
+- **`compute_inverter_status` ngưỡng Standby**: `|Pac| < 0.01 kW = 10 W`.
+  Pac đã được poller chia `display_scale = 0.001` nên đơn vị lưu trong
+  `state.tags` là kW.
+- **PVmet alias**: đọc `device.extras.get("irradiance_source", "poa")` —
+  default `poa`. Emit duy nhất `pvmet75.Irradiance`. Code influx_writer
+  cũng chỉ map `Irradiance` (không nhìn vào `Irradiance_GHI`/`POA` ngay cả
+  khi caller cố nhét vào payload — defence in depth).
+- **`config.py`**:
+  - Không instantiate `Settings()` ở module level → `import app.main`
+    không cần env vars (test smoke `test_main_import.py` verify điều này
+    qua `get_settings.cache_info().currsize == 0` sau import).
+  - `extra="ignore"` trong `SettingsConfigDict` để env không liên quan
+    không làm crash (ví dụ user có nhiều env trong shell).
+  - `resolve_device_config_path()` thử thứ tự: `$DEVICE_CONFIG_PATH` →
+    `./device_config.yaml` → `./backend/device_config.yaml` →
+    `/app/device_config.yaml`. Raise `FileNotFoundError` nếu hết.
+- **`/api/history/power`**: regex-validate `start`/`end` (Flux duration |
+  `now()` | RFC3339 UTC) và `interval` (`<int><s|m|h|d|w>`) trước khi nội
+  suy vào Flux query → chống Flux injection. Validation fail → HTTP 400
+  qua `HTTPException`. Lỗi runtime khác → 500 (log exception).
+- **Influx points**:
+  - Skip None fields (gọi `Point.field()` chỉ khi value not None) — ngăn
+    ghi `field=null`. Giữ gap-fill query đúng theo §7.
+  - `inverter` measurement có tag `device_id`, fields kèm `Status` string.
+  - `weather` measurement chỉ ghi `Irradiance` (alias) — không ghi
+    `Irradiance_GHI`/`POA` raw (test verify ngay cả khi payload có).
+  - `kpi` measurement: P_total/E_total + System_Status string.
+  - `WriteApi.write()` (sync) bọc `asyncio.to_thread()`.
+  - Mọi exception trong write bị nuốt và log WARNING — KHÔNG propagate ra
+    realtime loop.
+- **Lifespan startup**: `get_settings()` → `load_runtime_config()` →
+  tạo `ModbusClientPool(timeout_s=defaults.timeout_ms/1000.0,
+  max_retries=defaults.retries)` → `DeviceStatusStore` →
+  `DevicePoller` → `InfluxDBClient` + `write_api(SYNCHRONOUS)` +
+  `query_api()` → `await poller.start()` → spawn realtime task. Stash
+  trên `app.state` để route `/api/history/power` lấy `query_api`.
+- **Lifespan shutdown** (đảo thứ tự): `stop_event.set()` → cancel realtime
+  task → `await poller.stop()` → `influx.close()`. Mọi step bọc
+  `try/except` để 1 lỗi không cản trở các step sau.
+- **Dependencies thực tế cần cài** (đã có trong `requirements.txt` nhưng
+  môi trường test ban đầu thiếu): `pydantic-settings`, `influxdb-client`,
+  `fastapi`, `python-socketio`. Cài bằng
+  `py -3 -m pip install pydantic-settings influxdb-client fastapi python-socketio`.
+
+### Giai đoạn 3 — Backend API — DONE
+Step 3.1: config.py — load .env + device_config.yaml (resolve_device_config_path + load_runtime_config) — DONE
+Step 3.2: realtime.py — pure payload builder + status/alarm/KPI helpers — DONE
+Step 3.3: influx_writer.py — InfluxDB Point builder + write_snapshot() — DONE
+Step 3.4: history.py — query_power_history() cho REST endpoint — DONE
+Step 3.5: main.py — FastAPI lifespan, Socket.IO emit, GET /api/history/power — DONE
+
+### Giai đoạn 4 — Frontend
+Step 4.1: types/hmi.ts — TypeScript interfaces khớp payload section 11.3
+Step 4.2: hooks/useRealtimeData.ts — Socket.IO + reconnect
+Step 4.3: pages/Dashboard.tsx — layout KPI + cards
+Step 4.4: components/InverterCard.tsx
+Step 4.5: components/GridCard.tsx
+Step 4.6: components/WeatherCard.tsx
+
+### Giai đoạn 5 — Test
+Step 5.1: tests/mock_modbus_server.py — mock device trả dữ liệu giả
+Step 5.2: docker compose up — test full stack
+
+### Giai đoạn 6 — Commissioning
+Step 6.1: Kết nối thiết bị thật, chạy /check-tags /check-formula /check-decoder
+
+## Cách bắt đầu session mới
+Read CLAUDE.md and docs/session-notes.md, then continue with the next incomplete step.
