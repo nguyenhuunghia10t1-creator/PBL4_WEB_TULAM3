@@ -55,6 +55,9 @@ _SEVERITY_RANK: dict[str, int] = {
 # Stored Pac values are kW (poller applies display_scale=0.001). 0.01 kW = 10 W.
 _INVERTER_STANDBY_THRESHOLD_KW = 0.01
 
+# PVConn SunSpec enum: 0 = disconnected. Any non-zero value is treated as connected.
+_PVCONN_DISCONNECTED = 0
+
 
 @dataclass(frozen=True)
 class Alarm:
@@ -79,6 +82,9 @@ class Alarm:
 def compute_inverter_status(state: DeviceState | None) -> str:
     if state is None or state.comm_status == STATUS_OFFLINE:
         return INVERTER_STATUS_OFFLINE
+    pvconn = state.tags.get(f"{state.device_id}_PVConn")
+    if pvconn is not None and int(pvconn) == _PVCONN_DISCONNECTED:
+        return INVERTER_STATUS_FAULT
     alarm = state.tags.get(f"{state.device_id}_Alarm")
     if alarm is not None and alarm != 0:
         return INVERTER_STATUS_FAULT

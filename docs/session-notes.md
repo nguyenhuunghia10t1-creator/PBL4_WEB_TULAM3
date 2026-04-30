@@ -212,5 +212,78 @@ Step 5.2: docker compose up — test full stack
 ### Giai đoạn 6 — Commissioning
 Step 6.1: Kết nối thiết bị thật, chạy /check-tags /check-formula /check-decoder
 
+## Pre-Stage-4 Fix — Batch 1: Build / Compose / Dependency Readiness (2026-04-30)
+
+Fix-list items addressed (from docs/master_pre_stage4_fix_list.md §1 Must Fix):
+- #1 Frontend Docker build broken — no lockfile
+- #2 Compose requires `.env` but repo only has `.env.example`
+- #3 `VITE_BACKEND_URL` not injected into Vite build in Docker
+- #7 Test environment not reproducible from repo dependencies
+
+Files changed:
+- `frontend/package-lock.json` — generated via `npm install` (new file)
+- `frontend/Dockerfile` — added `ARG VITE_BACKEND_URL` before `npm run build`
+- `docker-compose.yml` — influxdb env uses `${VAR:-default}` fallbacks; backend/frontend use `env_file: [.env.example, {path:.env, required:false}]`; frontend build passes `VITE_BACKEND_URL` as ARG
+- `backend/requirements-dev.txt` — new file: `-r requirements.txt` + `pytest>=7.4` + `pytest-asyncio>=0.23`
+- `backend/pytest.ini` — new file: `asyncio_mode = auto`
+
+Verification:
+- `npm ci` in frontend — PASS (200 packages installed from lockfile)
+- `npm run build` in frontend — PASS (Vite 8 build, 193 kB JS bundle)
+- `py -3 -m pytest` from backend — PASS (164/164 tests green)
+- `pip install -r requirements-dev.txt --dry-run` — PASS (pytest 9.0.3, pytest-asyncio 1.3.0 satisfied)
+- `docker compose config` (no .env present) — PASS (renders full config with defaults from .env.example)
+
+Remaining risks / follow-up:
+- Docker image build (`docker compose build`) not verified — requires Docker daemon with network access for npm/pip downloads.
+- INFLUXDB_TOKEN default (`your-influxdb-api-token-here`) must be overridden via `.env` before real InfluxDB use.
+- Batch 2–5 items (CORS, PVConn, optional Modbus registers, Influx backoff) still open.
+
+### Batch 3 - Backend runtime contract (2026-04-30)
+Issues fixed (from docs/master_pre_stage4_fix_list.md §1 Must Fix):
+- #5 `INVx_Status` ignored `PVConn` — `compute_inverter_status()` now checks `PVConn == 0` → Fault before the Alarm/Pac cascade; `PVConn is None` falls through to preserve existing behavior.
+- #6 Optional Modbus register polled as mandatory — `RegisterDefinition.optional` field added; `build_plan()` groups by `(fc, optional)` to isolate optional registers into separate blocks; `_poll_once()` refactored to per-block try/except so optional-block failures degrade the tag to `None` without calling `mark_failed()`.
+Files changed:
+- `backend/app/realtime.py` — `_PVCONN_DISCONNECTED = 0` constant; PVConn check in `compute_inverter_status()`
+- `backend/app/modbus/register_map.py` — `optional: bool = False` on `RegisterDefinition`; read in `_build_register()`
+- `backend/app/modbus/poller.py` — `optional: bool = False` on `_ReadBlock`; `build_plan()` groups by `(fc, optional)`; `_poll_once()` per-block error isolation
+- `backend/tests/test_realtime.py` — 8 new PVConn tests
+- `backend/tests/test_register_map.py` — 3 new optional-field tests
+- `backend/tests/test_poller.py` — 3 new optional-isolation tests
+Verification:
+- `py -3 -m pytest tests/test_realtime.py tests/test_register_map.py tests/test_poller.py -p no:cacheprovider` — 77/77 PASS
+- `py -3 -m pytest tests -p no:cacheprovider` — 188/188 PASS (14 new, 174 existing)
+Remaining risks:
+- PVConn enum value 0=disconnected follows SunSpec convention; if a specific device uses a non-standard enum (e.g., 2=disconnected), behavior must be re-verified on real hardware.
+- Optional block uses the same TCP pool as mandatory blocks; if the device drops the connection on the optional read, the next mandatory poll cycle will open a fresh connection (handled by existing retry logic).
+
+### Batch 2 - Browser integration (2026-04-30)
+Issue: REST `/api/history/power` had no FastAPI CORS middleware — browser `fetch()` from frontend origin was blocked.
+Files changed:
+- `backend/app/main.py` — added `CORSMiddleware` (allow_methods GET, allow_headers *); origins read from `CORS_ALLOWED_ORIGINS` env var (comma-separated, default `http://localhost:3000`) at module level to preserve lazy-Settings invariant
+- `.env.example` — added `CORS_ALLOWED_ORIGINS=http://localhost:3000` with comment
+- `backend/requirements-dev.txt` — added `httpx>=0.27` (required by `starlette.testclient`)
+- `backend/tests/test_cors.py` — 10 new tests: HTTP behaviour (allowed/disallowed/preflight/multi-origin/no-origin) + env-var parsing + middleware wiring
+Verification: `py -3 -m pytest` — 174/174 PASS (10 new, 164 existing).
+Remaining risks: Socket.IO already uses `cors_allowed_origins="*"` — REST and Socket.IO CORS are independent; REST now controlled, Socket.IO still open (deferred).
+
+### Batch 1 cleanup (2026-04-30)
+- Restored `docs/pre_stage4_backend_api_audit.md` (accidentally deleted from working tree, was committed).
+- Fixed token mismatch: compose fallback `DOCKER_INFLUXDB_INIT_ADMIN_TOKEN` now uses `your-influxdb-api-token-here` matching `.env.example`, so backend and InfluxDB share the same token in fresh local runs.
+- Files changed: `docker-compose.yml` (1 line), `docs/pre_stage4_backend_api_audit.md` (restored).
+- `git status`: deletion cleared; `docker compose config` token consistent — PASS.
+
+### Batch 4 - Test reproducibility (2026-04-30)
+Verification-only batch; no backend code changes were needed.
+Evidence:
+- `backend/requirements-dev.txt` includes runtime deps via `-r requirements.txt`, plus `pytest`, `pytest-asyncio`, and `httpx`.
+- `backend/pytest.ini` sets `asyncio_mode = auto`.
+Verification:
+- `py -3 -m pip install -r backend\requirements-dev.txt --dry-run --no-cache-dir` - PASS.
+- `py -3 -m pytest backend\tests -p no:cacheprovider` - 188/188 PASS.
+Remaining risks:
+- Dependency versions are still mostly ranges/unpinned; treat that as broader reproducibility hardening, not a Stage 4 blocker.
+- Docker image build was not re-run in this verification-only batch.
+
 ## Cách bắt đầu session mới
 Read CLAUDE.md and docs/session-notes.md, then continue with the next incomplete step.

@@ -233,3 +233,56 @@ def test_load_modbus_defaults_fallback_when_section_missing(tmp_path: Path) -> N
 def test_load_modbus_defaults_file_not_found(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         load_modbus_defaults(tmp_path / "no-such.yaml")
+
+
+# ---------------------------------------------------------------------------
+# optional register field (Fix #6)
+# ---------------------------------------------------------------------------
+
+def test_pdc_mppt1_is_optional() -> None:
+    """INVx_Pdc_MPPT1 must carry optional=True from device_config.yaml."""
+    devices = {d.id: d for d in load_config(REAL_YAML)}
+    pdc = next(
+        r for r in devices["INV1"].register_group.registers
+        if r.tag == "INV1_Pdc_MPPT1"
+    )
+    assert pdc.optional is True
+
+
+def test_mandatory_registers_have_optional_false() -> None:
+    """All non-optional inverter registers must have optional=False."""
+    devices = {d.id: d for d in load_config(REAL_YAML)}
+    mandatory_tags = [
+        "INV1_Pac", "INV1_Iac", "INV1_Uac", "INV1_Freq",
+        "INV1_Energy", "INV1_Alarm", "INV1_PVConn",
+        "INV1_Idc", "INV1_Udc",
+    ]
+    regs = {r.tag: r for r in devices["INV1"].register_group.registers}
+    for tag in mandatory_tags:
+        assert regs[tag].optional is False, f"{tag} should not be optional"
+
+
+def test_optional_field_loaded_from_synthetic_yaml(tmp_path: Path) -> None:
+    """optional: true in YAML is preserved on RegisterDefinition."""
+    payload = {
+        "devices": [{
+            "id": "INV9", "type": "sma_inverter", "ip": "1.2.3.4",
+            "port": 502, "slave_id": 1, "polling_interval_ms": 2000,
+        }],
+        "register_groups": {"sma_inverter": [
+            {
+                "tag": "{device}_Pac", "address": 199, "fc": 3,
+                "quantity": 1, "data_type": "uint16",
+            },
+            {
+                "tag": "{device}_Pdc", "address": 642, "fc": 3,
+                "quantity": 1, "data_type": "uint16",
+                "optional": True,
+            },
+        ]},
+    }
+    p = _write_yaml(tmp_path, payload)
+    devs = load_config(p)
+    regs = {r.tag: r for r in devs[0].register_group.registers}
+    assert regs["INV9_Pac"].optional is False
+    assert regs["INV9_Pdc"].optional is True

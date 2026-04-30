@@ -304,7 +304,7 @@ def test_inverter_status_running_when_pac_positive(t0) -> None:
 
 def test_inverter_status_only_uses_documented_enum_values(devices, t0) -> None:
     """No invented values like 'Stale' or 'Warning' — must match doc §5.2."""
-    # All possible comm_status × alarm × Pac combinations should still
+    # All possible comm_status × alarm × Pac × PVConn combinations should still
     # produce one of the 4 documented values.
     cases = [
         _offline_state("INV1", ["INV1_Pac", "INV1_Alarm"]),
@@ -314,9 +314,75 @@ def test_inverter_status_only_uses_documented_enum_values(devices, t0) -> None:
         _running_state("INV1", {"INV1_Pac": 0.0, "INV1_Alarm": 0}, last_update=t0),
         _running_state("INV1", {"INV1_Pac": 3.0, "INV1_Alarm": 0}, last_update=t0),
         _running_state("INV1", {"INV1_Pac": 3.0, "INV1_Alarm": 5}, last_update=t0),
+        # PVConn cases
+        _running_state("INV1", {"INV1_Pac": 5.0, "INV1_Alarm": 0, "INV1_PVConn": 0}, last_update=t0),
+        _running_state("INV1", {"INV1_Pac": 5.0, "INV1_Alarm": 0, "INV1_PVConn": 1}, last_update=t0),
     ]
     for s in cases:
         assert compute_inverter_status(s) in ALLOWED_INVERTER_STATUS
+
+
+# ---------------------------------------------------------------------------
+# INVx_Status — PVConn (Fix #5: PVConn disconnect must produce Fault)
+# ---------------------------------------------------------------------------
+
+def test_inverter_status_fault_when_pvconn_disconnected(t0) -> None:
+    """PVConn == 0 (disconnected) must produce Fault regardless of Pac value."""
+    s = _running_state("INV1", {
+        "INV1_Pac": 5.0, "INV1_Alarm": 0, "INV1_PVConn": 0,
+    }, last_update=t0)
+    assert compute_inverter_status(s) == INVERTER_STATUS_FAULT
+
+
+def test_inverter_status_fault_pvconn_disconnected_overrides_pac(t0) -> None:
+    """PVConn disconnect takes priority over high Pac — doc §5.2 Fault condition."""
+    s = _running_state("INV1", {
+        "INV1_Pac": 10.0, "INV1_Alarm": 0, "INV1_PVConn": 0,
+    }, last_update=t0)
+    assert compute_inverter_status(s) == INVERTER_STATUS_FAULT
+
+
+def test_inverter_status_running_when_pvconn_connected(t0) -> None:
+    s = _running_state("INV1", {
+        "INV1_Pac": 3.5, "INV1_Alarm": 0, "INV1_PVConn": 1,
+    }, last_update=t0)
+    assert compute_inverter_status(s) == INVERTER_STATUS_RUNNING
+
+
+def test_inverter_status_pvconn_none_falls_through_to_pac_logic(t0) -> None:
+    """Absent PVConn tag (None) must not block Running/Standby status."""
+    s = _running_state("INV1", {"INV1_Pac": 3.5, "INV1_Alarm": 0}, last_update=t0)
+    assert compute_inverter_status(s) == INVERTER_STATUS_RUNNING
+
+
+def test_inverter_status_standby_when_pvconn_connected_pac_zero(t0) -> None:
+    s = _running_state("INV1", {
+        "INV1_Pac": 0.0, "INV1_Alarm": 0, "INV1_PVConn": 1,
+    }, last_update=t0)
+    assert compute_inverter_status(s) == INVERTER_STATUS_STANDBY
+
+
+def test_inverter_status_fault_alarm_wins_over_connected_pvconn(t0) -> None:
+    """Alarm != 0 still produces Fault even when PVConn == 1."""
+    s = _running_state("INV1", {
+        "INV1_Pac": 5.0, "INV1_Alarm": 0x00000001, "INV1_PVConn": 1,
+    }, last_update=t0)
+    assert compute_inverter_status(s) == INVERTER_STATUS_FAULT
+
+
+def test_inverter_status_pvconn_disconnected_stale_comm(t0) -> None:
+    """PVConn disconnect on a stale device must still show Fault, not Offline."""
+    s = _stale_state("INV1", {
+        "INV1_Pac": 5.0, "INV1_Alarm": 0, "INV1_PVConn": 0,
+    }, last_update=t0)
+    assert compute_inverter_status(s) == INVERTER_STATUS_FAULT
+
+
+def test_inverter_status_offline_wins_over_pvconn_disconnect() -> None:
+    """comm_status == Offline always returns Offline regardless of PVConn."""
+    s = _offline_state("INV1", ["INV1_Pac", "INV1_Alarm", "INV1_PVConn"])
+    # offline state has all tags as None, so PVConn is None
+    assert compute_inverter_status(s) == INVERTER_STATUS_OFFLINE
 
 
 # ---------------------------------------------------------------------------

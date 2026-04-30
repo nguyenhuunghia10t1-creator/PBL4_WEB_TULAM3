@@ -44,6 +44,7 @@ class RegisterDefinition:
     signed_value: bool | None = None  # for SunSpec uint16-vs-int16 disambiguation
     display_scale: float | None = None
     unit: str | None = None
+    optional: bool = False
 
 
 @dataclass(frozen=True)
@@ -235,4 +236,5 @@ def _build_register(
             float(raw["display_scale"]) if "display_scale" in raw else None
         ),
         unit=raw.get("unit"),
+        optional=bool(raw.get("optional", False)),
     )

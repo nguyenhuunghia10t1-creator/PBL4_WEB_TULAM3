@@ -357,3 +357,82 @@ async def test_poll_once_all_decode_exceptions_calls_mark_failed() -> None:
     assert state.last_failure_at is not None
     assert state.last_successful_poll_at is None
     assert state.comm_status == STATUS_OFFLINE
+
+
+# ---------------------------------------------------------------------------
+# Optional register isolation (Fix #6)
+# ---------------------------------------------------------------------------
+
+def test_optional_register_in_own_block() -> None:
+    """INV1_Pdc_MPPT1 (optional) must be isolated in its own block."""
+    devices = {d.id: d for d in load_config(REAL_YAML)}
+    plan = build_plan(devices["INV1"])
+
+    optional_blocks = [b for b in plan.blocks if b.optional]
+    mandatory_blocks = [b for b in plan.blocks if not b.optional]
+
+    assert len(optional_blocks) >= 1, "Expected at least one optional block"
+    # Pdc_MPPT1 data address 642 must be in an optional block.
+    pdc_in_optional = any(
+        b.start <= 642 < b.start + b.count for b in optional_blocks
+    )
+    assert pdc_in_optional, "INV1_Pdc_MPPT1 (addr 642) not in an optional block"
+    # No mandatory register should be in an optional block.
+    pdc_in_mandatory = any(
+        b.start <= 642 < b.start + b.count for b in mandatory_blocks
+    )
+    assert not pdc_in_mandatory, "INV1_Pdc_MPPT1 must not share a mandatory block"
+
+
+@pytest.mark.asyncio
+async def test_optional_block_failure_does_not_mark_device_failed() -> None:
+    """Mandatory registers decode fine even when the optional block fails."""
+    devices = {d.id: d for d in load_config(REAL_YAML)}
+    inv1 = devices["INV1"]
+    plan = build_plan(inv1)
+
+    pool = _FakePool()
+    for block in plan.blocks:
+        if not block.optional:
+            # Provide zeros for all mandatory blocks.
+            pool.set_holding(
+                inv1.ip, inv1.port, inv1.slave_id,
+                block.start, block.count, [0] * block.count,
+            )
+        # Optional blocks deliberately left out → _FakePool raises AssertionError,
+        # which _poll_once handles gracefully for optional blocks.
+
+    store = DeviceStatusStore()
+    poller = DevicePoller([inv1], pool, store)  # type: ignore[arg-type]
+    await store.register(inv1.id, inv1.polling_interval_ms)
+    await poller._poll_once(plan)
+
+    state = await store.get_state(inv1.id)
+    assert state.comm_status == STATUS_RUNNING, (
+        "Device must stay Running when only optional block fails"
+    )
+    assert state.last_successful_poll_at is not None
+    assert state.last_failure_at is None
+    # Optional tag must be None; mandatory tags must be decoded (zeros → 0.0).
+    assert state.tags.get("INV1_Pdc_MPPT1") is None
+    assert "INV1_Pac" in state.tags
+
+
+@pytest.mark.asyncio
+async def test_mandatory_block_failure_still_marks_device_failed() -> None:
+    """Mandatory block failure must still call mark_failed() as before."""
+    devices = {d.id: d for d in load_config(REAL_YAML)}
+    inv1 = devices["INV1"]
+    plan = build_plan(inv1)
+
+    pool = _FakePool()
+    pool.holding_fail = True  # all holding reads fail, including mandatory blocks
+
+    store = DeviceStatusStore()
+    poller = DevicePoller([inv1], pool, store)  # type: ignore[arg-type]
+    await store.register(inv1.id, inv1.polling_interval_ms)
+    await poller._poll_once(plan)
+
+    state = await store.get_state(inv1.id)
+    assert state.last_failure_at is not None
+    assert state.comm_status == STATUS_OFFLINE

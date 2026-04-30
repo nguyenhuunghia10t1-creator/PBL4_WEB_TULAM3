@@ -48,6 +48,7 @@ class _ReadBlock:
     fc: int
     start: int
     count: int
+    optional: bool = False
 
 
 @dataclass(frozen=True)
@@ -69,8 +70,14 @@ def build_plan(device: DeviceConfig) -> _BlockPlan:
     A register's data range and its scale-factor register address are always
     forced into the **same** block (spanning interval), so a single TCP read
     yields both — never reusing an SF from a previous cycle.
+
+    Optional registers are kept in their own blocks (never merged with
+    mandatory registers) so that an optional-block failure can be degraded
+    to ``None`` without failing the whole device.
     """
-    intervals_by_fc: dict[int, list[tuple[int, int, RegisterDefinition]]] = {}
+    # Key: (fc, optional) — prevents optional registers from merging into
+    # mandatory blocks.
+    intervals: dict[tuple[int, bool], list[tuple[int, int, RegisterDefinition]]] = {}
     for reg in device.register_group.registers:
         data_start = reg.address
         data_end = reg.address + reg.quantity - 1
@@ -79,13 +86,13 @@ def build_plan(device: DeviceConfig) -> _BlockPlan:
             end = max(data_end, reg.scale_address)
         else:
             start, end = data_start, data_end
-        intervals_by_fc.setdefault(reg.fc, []).append((start, end, reg))
+        intervals.setdefault((reg.fc, reg.optional), []).append((start, end, reg))
 
     blocks: list[_ReadBlock] = []
     decode_map: dict[int, tuple[int, int, int | None]] = {}
 
-    for fc in sorted(intervals_by_fc.keys()):
-        items = sorted(intervals_by_fc[fc], key=lambda it: it[0])
+    for (fc, is_optional) in sorted(intervals.keys()):
+        items = sorted(intervals[(fc, is_optional)], key=lambda it: it[0])
         merged: list[list] = []  # [start, end, [regs]]
         for start, end, reg in items:
             if merged:
@@ -101,7 +108,12 @@ def build_plan(device: DeviceConfig) -> _BlockPlan:
         for m_start, m_end, regs in merged:
             block_index = len(blocks)
             blocks.append(
-                _ReadBlock(fc=fc, start=m_start, count=m_end - m_start + 1)
+                _ReadBlock(
+                    fc=fc,
+                    start=m_start,
+                    count=m_end - m_start + 1,
+                    optional=is_optional,
+                )
             )
             for reg in regs:
                 data_off = reg.address - m_start
@@ -246,9 +258,11 @@ class DevicePoller:
 
     async def _poll_once(self, plan: _BlockPlan) -> None:
         device = plan.device
-        block_registers: list[list[int]] = [[] for _ in plan.blocks]
-        try:
-            for i, block in enumerate(plan.blocks):
+        # None means the block was not read (optional block unavailable).
+        block_registers: list[list[int] | None] = [None] * len(plan.blocks)
+
+        for i, block in enumerate(plan.blocks):
+            try:
                 if block.fc == 3:
                     regs = await self._pool.read_holding_registers(
                         device.ip, device.port, device.slave_id,
@@ -268,31 +282,53 @@ class DevicePoller:
                         "expected %s got %s",
                         device.id, block.fc, block.start, block.count, len(regs),
                     )
+                    if block.optional:
+                        continue
                     await self._store.mark_failed(
                         device.id, datetime.now(timezone.utc)
                     )
                     return
 
                 block_registers[i] = regs
-        except ModbusError as exc:
-            _LOG.warning("poll fail %s: %s", device.id, exc)
-            await self._store.mark_failed(
-                device.id, datetime.now(timezone.utc)
-            )
-            return
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001
-            _LOG.exception("unexpected read error %s", device.id)
-            await self._store.mark_failed(
-                device.id, datetime.now(timezone.utc)
-            )
-            return
+
+            except ModbusError as exc:
+                if block.optional:
+                    _LOG.warning(
+                        "optional block unavailable %s fc=%s start=%s: %s",
+                        device.id, block.fc, block.start, exc,
+                    )
+                    continue
+                _LOG.warning("poll fail %s: %s", device.id, exc)
+                await self._store.mark_failed(
+                    device.id, datetime.now(timezone.utc)
+                )
+                return
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001
+                if block.optional:
+                    _LOG.warning(
+                        "optional block error %s fc=%s start=%s",
+                        device.id, block.fc, block.start, exc_info=True,
+                    )
+                    continue
+                _LOG.exception("unexpected read error %s", device.id)
+                await self._store.mark_failed(
+                    device.id, datetime.now(timezone.utc)
+                )
+                return
 
         decoded: dict[str, float | None] = {}
         decode_exception_count = 0
+        mandatory_count = sum(
+            1 for r in device.register_group.registers if not r.optional
+        )
         for reg in device.register_group.registers:
             block_idx, data_off, sf_off = plan.decode_map[id(reg)]
+            if block_registers[block_idx] is None:
+                # Block was not read — optional block unavailable; degrade to None.
+                decoded[reg.tag] = None
+                continue
             try:
                 decoded[reg.tag] = _decode_register(
                     reg, block_registers[block_idx], data_off, sf_off
@@ -302,13 +338,15 @@ class DevicePoller:
                     "decode fail device=%s tag=%s", device.id, reg.tag
                 )
                 decoded[reg.tag] = None
-                decode_exception_count += 1
+                if not reg.optional:
+                    decode_exception_count += 1
 
-        # If every tag failed via exception, do not advance last_successful_poll_at.
-        # (None from a SunSpec 0x8000 sentinel is a valid decoded value, not a failure.)
-        if decode_exception_count == len(device.register_group.registers):
+        # If every mandatory tag failed via exception, do not advance
+        # last_successful_poll_at.  None from a SunSpec 0x8000 sentinel
+        # is a valid decoded value, not a failure.
+        if mandatory_count > 0 and decode_exception_count == mandatory_count:
             _LOG.warning(
-                "all %d tags failed to decode for %s — marking failed",
+                "all %d mandatory tags failed to decode for %s — marking failed",
                 decode_exception_count, device.id,
             )
             await self._store.mark_failed(
