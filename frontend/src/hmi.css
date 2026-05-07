@@ -1,0 +1,1776 @@
+/* Contract-safe Solar PV HMI */
+
+:root {
+  --color-bg: #06080c;
+  --color-bg-2: #0b1017;
+  --color-surface: #0e141c;
+  --color-surface-2: #131b25;
+  --color-surface-3: #182332;
+  --color-border: #243041;
+  --color-border-2: #334257;
+  --color-text: #b9c4d2;
+  --color-text-dim: #7f8b9c;
+  --color-text-muted: #566273;
+  --color-text-head: #f0f6ff;
+  --color-dc: #22dff5;
+  --color-ac: #ffc247;
+  --color-l1: #ff6675;
+  --color-l2: #ffd447;
+  --color-l3: #4fc3f7;
+  --color-running: #42d783;
+  --color-standby: #a8b3c4;
+  --color-warning: #ffd447;
+  --color-fault: #ff5964;
+  --color-offline: #526071;
+  --radius: 8px;
+  --gap: 10px;
+  --font: system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "JetBrains Mono", Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100dvh;
+  overflow: hidden;
+  color: var(--color-text);
+  background:
+    radial-gradient(circle at 10% 0%, rgba(34, 223, 245, 0.12), transparent 26rem),
+    linear-gradient(180deg, #070a10 0%, var(--color-bg) 100%);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font: inherit;
+}
+
+@keyframes hmi-pulse {
+  0%,
+  100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes hmi-flow-dash {
+  to { stroke-dashoffset: -20; }
+}
+
+.hmi-dashboard {
+  width: min(100%, 1900px);
+  height: 100dvh;
+  margin: 0 auto;
+  padding: 8px 14px;
+  display: grid;
+  grid-template-rows: 52px 90px minmax(0, 1fr) clamp(132px, 20dvh, 184px);
+  gap: var(--gap);
+  overflow: hidden;
+}
+
+.hmi-dashboard::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.24;
+  background-image:
+    linear-gradient(rgba(70, 91, 118, 0.38) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(70, 91, 118, 0.38) 1px, transparent 1px);
+  background-size: 38px 38px;
+}
+
+.hmi-connecting {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--color-text-dim);
+}
+
+.hmi-connecting__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-offline);
+  animation: hmi-pulse 1.2s infinite;
+}
+
+.hmi-connecting__dot--ok {
+  background: var(--color-running);
+  box-shadow: 0 0 8px var(--color-running);
+}
+
+.hmi-connecting__error {
+  margin-top: 4px;
+  color: var(--color-fault);
+  font-size: 12px;
+}
+
+.hmi-header {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) auto minmax(160px, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 0 6px 8px;
+  border-bottom: 1px solid rgba(75, 96, 124, 0.45);
+}
+
+.hmi-brand {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hmi-brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  flex: 0 0 auto;
+  background:
+    linear-gradient(135deg, transparent 16%, rgba(255, 255, 255, 0.22) 17% 18%, transparent 19%),
+    radial-gradient(circle at 35% 28%, #fff1a3, var(--color-ac) 46%, #9a620b 80%);
+  box-shadow: 0 0 0 1px rgba(255, 194, 71, 0.34), 0 0 16px rgba(255, 194, 71, 0.22);
+}
+
+.hmi-brand-name {
+  overflow: hidden;
+  color: var(--color-text-head);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hmi-brand-sub {
+  color: var(--color-text-dim);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hmi-header-status {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 7px 12px;
+  border: 1px solid rgba(75, 96, 124, 0.52);
+  border-radius: 999px;
+  background: rgba(14, 20, 28, 0.86);
+}
+
+.hmi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hmi-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  box-shadow: 0 0 7px currentColor;
+}
+
+.hmi-dot--ok {
+  color: var(--color-running);
+  background: var(--color-running);
+}
+
+.hmi-dot--warn {
+  color: var(--color-warning);
+  background: var(--color-warning);
+  animation: hmi-pulse 1.2s infinite;
+}
+
+.hmi-dot--alarm {
+  color: var(--color-fault);
+  background: var(--color-fault);
+  animation: hmi-pulse 0.8s infinite;
+}
+
+.hmi-dot--off {
+  color: var(--color-offline);
+  background: var(--color-offline);
+}
+
+.hmi-header-clock {
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.hmi-header-clock__time {
+  color: var(--color-text-head);
+  font-family: var(--mono);
+  font-size: 21px;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.hmi-header-clock__date {
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--color-text-dim);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hmi-status-badge {
+  min-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.status--normal {
+  color: var(--color-running);
+  border: 1px solid rgba(66, 215, 131, 0.36);
+  background: rgba(66, 215, 131, 0.11);
+}
+
+.status--standby {
+  color: var(--color-standby);
+  border: 1px solid rgba(168, 179, 196, 0.28);
+  background: rgba(168, 179, 196, 0.1);
+}
+
+.status--warning {
+  color: var(--color-warning);
+  border: 1px solid rgba(255, 212, 71, 0.34);
+  background: rgba(255, 212, 71, 0.1);
+}
+
+.status--fault {
+  color: var(--color-fault);
+  border: 1px solid rgba(255, 89, 100, 0.38);
+  background: rgba(255, 89, 100, 0.1);
+}
+
+.status--offline {
+  color: var(--color-standby);
+  border: 1px solid rgba(82, 96, 113, 0.44);
+  background: rgba(82, 96, 113, 0.16);
+}
+
+.hmi-kpi-strip {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.hmi-kpi-card {
+  --kpi-accent: var(--color-ac);
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 14px;
+  overflow: hidden;
+  color: inherit;
+  text-align: left;
+  border: 1px solid rgba(75, 96, 124, 0.54);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(24, 35, 50, 0.94), rgba(12, 17, 24, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.hmi-kpi-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--kpi-accent);
+  box-shadow: 0 0 12px var(--kpi-accent);
+}
+
+.hmi-kpi-card--button {
+  cursor: pointer;
+}
+
+.hmi-kpi-card--button:hover,
+.hmi-kpi-card--button:focus-visible,
+.hmi-node--inverter:hover,
+.hmi-node--inverter:focus-visible,
+.hmi-node--sdm:hover,
+.hmi-node--sdm:focus-visible,
+.hmi-node--grid-total button:hover,
+.hmi-node--grid-total button:focus-visible,
+.hmi-pvmet-panel:hover,
+.hmi-pvmet-panel:focus-visible {
+  outline: none;
+  border-color: rgba(34, 223, 245, 0.62);
+  box-shadow: 0 0 0 1px rgba(34, 223, 245, 0.12), 0 0 18px rgba(34, 223, 245, 0.1);
+}
+
+.hmi-kpi-card--power { --kpi-accent: var(--color-ac); }
+.hmi-kpi-card--energy { --kpi-accent: var(--color-running); }
+.hmi-kpi-card--ok { --kpi-accent: var(--color-running); }
+.hmi-kpi-card--warn { --kpi-accent: var(--color-warning); }
+.hmi-kpi-card--fault { --kpi-accent: var(--color-fault); }
+.hmi-kpi-card--off { --kpi-accent: var(--color-offline); }
+
+.hmi-kpi-label,
+.hmi-panel-title,
+.hmi-node__label,
+.hmi-diagram__title {
+  color: var(--color-text-dim);
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+.hmi-kpi-value {
+  color: var(--color-text-head);
+  font-family: var(--mono);
+  font-size: clamp(20px, 1.62vw, 28px);
+  font-weight: 850;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.hmi-kpi-unit {
+  margin-left: 5px;
+  color: var(--color-text-dim);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.hmi-kpi-sub {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hmi-kpi-status {
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+}
+
+.hmi-active-alarm,
+.hmi-no-alarm {
+  display: block;
+  color: var(--color-warning);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.hmi-no-alarm {
+  color: var(--color-running);
+  font-family: var(--mono);
+}
+
+.hmi-diagram,
+.hmi-pvmet-panel,
+.hmi-system-panel,
+.hmi-alarm-list {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid rgba(75, 96, 124, 0.54);
+  border-radius: var(--radius);
+  background: rgba(10, 15, 22, 0.92);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.hmi-diagram {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px;
+}
+
+.hmi-diagram::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.28;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(75, 96, 124, 0.5) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(75, 96, 124, 0.5) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.hmi-diagram__header {
+  position: relative;
+  z-index: 2;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.hmi-diagram__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-head);
+  white-space: nowrap;
+}
+
+.hmi-diagram__title::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-ac);
+  box-shadow: 0 0 9px var(--color-ac);
+}
+
+.hmi-diagram__legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  color: var(--color-text-dim);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.hmi-diagram__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hmi-diagram__legend-bar {
+  width: 20px;
+  height: 2px;
+}
+
+.hmi-diagram__legend-bar--dc {
+  background: var(--color-dc);
+  box-shadow: 0 0 7px var(--color-dc);
+}
+
+.hmi-diagram__legend-bar--ac {
+  background: var(--color-ac);
+  box-shadow: 0 0 7px var(--color-ac);
+}
+
+.hmi-diagram__legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-running);
+  box-shadow: 0 0 8px var(--color-running);
+}
+
+.hmi-diagram__columns {
+  position: relative;
+  z-index: 2;
+  height: 16px;
+  margin-bottom: 6px;
+}
+
+.hmi-diagram__col-label {
+  position: absolute;
+  top: 0;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.hmi-diagram__irradiance strong {
+  color: var(--color-text-head);
+  font-family: var(--mono);
+  font-weight: 850;
+}
+
+.hmi-process-stage {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgba(51, 66, 87, 0.65);
+  border-radius: 7px;
+  background:
+    linear-gradient(90deg, rgba(34, 223, 245, 0.06), transparent 22%, transparent 72%, rgba(255, 194, 71, 0.055)),
+    rgba(8, 12, 18, 0.78);
+}
+
+.hmi-flow-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.hmi-flow-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.8;
+  stroke-dasharray: 10 10;
+  stroke-dashoffset: 0;
+  vector-effect: non-scaling-stroke;
+  will-change: stroke-dashoffset;
+}
+
+.hmi-flow-line--dc {
+  stroke: var(--color-dc);
+  filter: url("#hmi-dc-glow");
+}
+
+.hmi-flow-line--ac {
+  stroke: var(--color-ac);
+  filter: url("#hmi-ac-glow");
+}
+
+.hmi-flow-line--phase {
+  stroke-width: 3;
+  filter: url("#hmi-ac-glow");
+}
+
+.hmi-flow-line--l1 { stroke: var(--color-l1); }
+.hmi-flow-line--l2 { stroke: var(--color-l2); }
+.hmi-flow-line--l3 { stroke: var(--color-l3); }
+
+.hmi-flow-line--live {
+  opacity: 1;
+  animation: hmi-flow-dash 0.72s linear infinite;
+}
+
+.hmi-flow-line--idle {
+  opacity: 0.42;
+  filter: none;
+}
+
+.hmi-flow-line--alarm {
+  opacity: 0.74;
+  stroke: var(--color-warning);
+  filter: url("#hmi-ac-glow");
+}
+
+.hmi-flow-line--offline {
+  opacity: 0.2;
+  filter: none;
+}
+
+.hmi-flow-line--trunk {
+  stroke-width: 3.3;
+}
+
+.hmi-flow-line--bypass {
+  opacity: 0.72;
+  stroke-width: 2.4;
+}
+
+.hmi-flow-label-svg {
+  fill: var(--color-text-dim);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+
+.hmi-node {
+  position: absolute;
+  z-index: 2;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  border: 1px solid rgba(71, 88, 111, 0.72);
+  border-radius: 7px;
+  background: rgba(17, 25, 36, 0.94);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+}
+
+button.hmi-node,
+.hmi-node--grid-total button,
+.hmi-pvmet-panel {
+  cursor: pointer;
+  appearance: none;
+}
+
+.hmi-node--pv {
+  padding: 9px;
+  border-color: rgba(34, 223, 245, 0.28);
+  background:
+    linear-gradient(180deg, rgba(18, 27, 39, 0.92), rgba(9, 14, 21, 0.96)),
+    rgba(10, 15, 22, 0.96);
+}
+
+.hmi-node--pv::after,
+.hmi-node--dc::after,
+.hmi-node--ac::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: var(--flow-accent, var(--color-offline));
+  box-shadow: 0 0 12px var(--flow-accent, var(--color-offline));
+}
+
+.hmi-node--pv span {
+  display: block;
+  color: var(--color-text-dim);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.hmi-pv-mini {
+  margin-top: 9px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+
+.hmi-pv-mini i {
+  display: block;
+  height: 11px;
+  border-radius: 2px;
+  border: 1px solid rgba(34, 223, 245, 0.18);
+  background:
+    linear-gradient(180deg, rgba(36, 111, 145, 0.68), rgba(12, 47, 67, 0.72)),
+    #0b2738;
+  box-shadow: inset 0 0 8px rgba(34, 223, 245, 0.14);
+}
+
+.hmi-node--live .hmi-pv-mini i {
+  border-color: rgba(34, 223, 245, 0.34);
+  background:
+    linear-gradient(180deg, rgba(50, 151, 191, 0.82), rgba(14, 65, 91, 0.88)),
+    #0d3146;
+  box-shadow: inset 0 0 10px rgba(34, 223, 245, 0.26), 0 0 8px rgba(34, 223, 245, 0.12);
+}
+
+.hmi-node--idle {
+  --flow-accent: var(--color-standby);
+  opacity: 0.78;
+}
+
+.hmi-node--alarm,
+.hmi-node--fault {
+  --flow-accent: var(--color-warning);
+  border-color: rgba(255, 89, 100, 0.58);
+}
+
+.hmi-node--offline {
+  --flow-accent: var(--color-offline);
+  opacity: 0.58;
+  filter: saturate(0.55);
+}
+
+.hmi-node--live {
+  --flow-accent: var(--color-running);
+}
+
+.hmi-node--plate {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 9px;
+}
+
+.hmi-node--dc {
+  border-color: rgba(34, 223, 245, 0.34);
+}
+
+.hmi-node--dc .hmi-node__label {
+  color: var(--color-dc);
+}
+
+.hmi-node--ac {
+  border-color: rgba(255, 194, 71, 0.34);
+}
+
+.hmi-node--ac .hmi-node__label {
+  color: var(--color-ac);
+}
+
+.hmi-node__arrow {
+  color: var(--color-text-dim);
+  font-size: 11px;
+}
+
+.hmi-node--dc .hmi-node__arrow { color: var(--color-dc); }
+.hmi-node--ac .hmi-node__arrow { color: var(--color-ac); }
+
+.hmi-flow-metric {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hmi-flow-metric span {
+  color: var(--color-text-dim);
+  font-size: 9px;
+  font-weight: 780;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hmi-flow-metric strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-head);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 850;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hmi-node--inverter {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 11px 10px;
+  text-align: left;
+}
+
+.hmi-node--inverter::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: var(--device-accent, var(--color-offline));
+  box-shadow: 0 0 12px var(--device-accent, var(--color-offline));
+}
+
+.hmi-inv-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hmi-inv-model {
+  color: var(--color-text-dim);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hmi-inv-load {
+  color: var(--color-text-head);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.hmi-inv-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hmi-inv-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.hmi-inv-status--ok    { color: var(--color-running); }
+.hmi-inv-status--warn  { color: var(--color-warning); }
+.hmi-inv-status--fault { color: var(--color-fault); animation: hmi-pulse 1s infinite; }
+.hmi-inv-status--off   { color: var(--color-offline); }
+
+.hmi-inv-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(75, 96, 124, 0.32);
+  overflow: hidden;
+}
+
+.hmi-inv-bar__fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 220ms ease;
+}
+
+.hmi-inv-bar__fill--ok    { background: linear-gradient(90deg, var(--color-running), #b6f5d0); }
+.hmi-inv-bar__fill--warn  { background: var(--color-warning); }
+.hmi-inv-bar__fill--fault { background: var(--color-fault); }
+.hmi-inv-bar__fill--off   { background: var(--color-offline); }
+
+.hmi-node--running { --device-accent: var(--color-running); }
+.hmi-node--standby { --device-accent: var(--color-standby); }
+.hmi-node--fault { --device-accent: var(--color-fault); }
+.hmi-node--offline { --device-accent: var(--color-offline); }
+
+.hmi-node__top {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hmi-node__top strong {
+  overflow: hidden;
+  color: var(--color-text-head);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hmi-node__power {
+  color: var(--color-text-head);
+  font-family: var(--mono);
+  font-size: clamp(18px, 1.8vw, 25px);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.hmi-node__power span {
+  color: var(--color-text-dim);
+  font-size: 11px;
+}
+
+.hmi-node__meta {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-dim);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hmi-node__meta strong {
+  color: var(--color-fault);
+  font-family: var(--mono);
+}
+
+.hmi-node--sdm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  text-align: left;
+  border-color: rgba(255, 194, 71, 0.38);
+}
+
+.hmi-sdm-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hmi-sdm-sub {
+  color: var(--color-text-muted);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.hmi-sdm-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  color: var(--color-running);
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+  border: 1px solid rgba(66, 215, 131, 0.32);
+  border-radius: 999px;
+  background: rgba(66, 215, 131, 0.08);
+}
+
+.hmi-sdm-tag::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-running);
+  box-shadow: 0 0 6px var(--color-running);
+}
+
+.hmi-sdm-phases {
+  min-height: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.hmi-sdm-phase {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 24px repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px dashed rgba(75, 96, 124, 0.45);
+}
+
+.hmi-sdm-phase strong {
+  color: var(--color-text-head);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hmi-phase-badge {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  color: #071015;
+  font-size: 10px;
+  font-weight: 950;
+}
+
+.hmi-phase-badge--l1 { background: var(--color-l1); }
+.hmi-phase-badge--l2 { background: var(--color-l2); }
+.hmi-phase-badge--l3 { background: var(--color-l3); }
+
+.hmi-sdm-total {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(75, 96, 124, 0.45);
+}
+
+.hmi-sdm-sum {
+  margin-top: auto;
+  display: grid;
+  gap: 2px;
+  padding: 7px 8px;
+  border: 1px solid rgba(255, 194, 71, 0.28);
+  border-radius: 6px;
+  background: rgba(255, 194, 71, 0.06);
+}
+
+.hmi-sdm-sum span {
+  color: var(--color-text-muted);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hmi-sdm-sum strong {
+  color: var(--color-ac);
+  font-family: var(--mono);
+  font-size: clamp(15px, 1.3vw, 19px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 12px rgba(255, 194, 71, 0.35);
+}
+
+.hmi-sdm-sum em {
+  color: var(--color-text-dim);
+  font-style: normal;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+
+.hmi-node--grid-total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 12px 9px 10px;
+  border-color: rgba(66, 215, 131, 0.36);
+  background:
+    linear-gradient(180deg, rgba(18, 27, 39, 0.92), rgba(9, 14, 21, 0.96)),
+    rgba(10, 15, 22, 0.96);
+  text-align: center;
+}
+
+.hmi-grid-label {
+  color: var(--color-text-dim);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.hmi-grid-power {
+  width: 100%;
+  padding: 4px 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: var(--color-text-head);
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.hmi-grid-power strong {
+  font-size: clamp(20px, 1.8vw, 26px);
+  font-weight: 900;
+  text-shadow: 0 0 14px rgba(66, 215, 131, 0.32);
+}
+
+.hmi-grid-power span {
+  color: var(--color-text-dim);
+  font-size: 12px;
+  margin-left: 4px;
+}
+
+.hmi-grid-sub {
+  color: var(--color-text-dim);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.hmi-grid-sub em {
+  color: var(--color-ac);
+  font-style: normal;
+  margin: 0 4px;
+}
+
+.hmi-grid-energy {
+  margin-top: auto;
+  align-self: stretch;
+  padding: 5px 8px;
+  color: var(--color-text-dim);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: 1px solid rgba(75, 96, 124, 0.45);
+  border-radius: 6px;
+  background: rgba(8, 12, 18, 0.66);
+  cursor: pointer;
+}
+
+.hmi-grid-energy:hover,
+.hmi-grid-energy:focus-visible {
+  outline: none;
+  border-color: rgba(34, 223, 245, 0.62);
+  color: var(--color-text-head);
+}
+
+.hmi-grid-tower {
+  width: min(74px, 100%);
+  height: 54px;
+  justify-self: center;
+  align-self: center;
+  color: var(--color-standby);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 7px rgba(255, 194, 71, 0.18));
+}
+
+.hmi-grid-tower__nodes {
+  fill: var(--color-ac);
+  filter: drop-shadow(0 0 4px var(--color-ac));
+}
+
+.hmi-bottom-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 0.96fr) minmax(0, 1.25fr);
+  gap: var(--gap);
+  align-items: stretch;
+}
+
+.hmi-pvmet-panel,
+.hmi-system-panel,
+.hmi-alarm-list {
+  padding: 11px 12px;
+}
+
+.hmi-pvmet-panel {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-align: left;
+}
+
+.hmi-panel-heading,
+.hmi-pvmet-panel__header {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.hmi-panel-title {
+  color: var(--color-text-head);
+  margin-bottom: 2px;
+}
+
+.hmi-panel-subtitle {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hmi-panel-ts {
+  margin-left: auto;
+  color: var(--color-text-dim);
+  font-family: var(--mono);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.hmi-pvmet-grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 16px;
+}
+
+.hmi-pvmet-row:first-child {
+  grid-column: 1 / -1;
+}
+
+.hmi-pvmet-row span,
+.hmi-system-panel__grid span {
+  display: block;
+  color: var(--color-text-dim);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.hmi-pvmet-row strong,
+.hmi-system-panel__grid strong {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--color-text-head);
+  font-family: var(--mono);
+  font-size: clamp(17px, 1.3vw, 23px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hmi-pvmet-irr-bar {
+  height: 5px;
+  margin-top: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(75, 96, 124, 0.42);
+}
+
+.hmi-pvmet-irr-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-ac), #fff1a3);
+}
+
+.hmi-pvmet-temp-meter {
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background:
+    linear-gradient(90deg, rgba(79, 195, 247, 0.14), rgba(66, 215, 131, 0.14), rgba(255, 212, 71, 0.14), rgba(255, 89, 100, 0.14)),
+    rgba(75, 96, 124, 0.34);
+}
+
+.hmi-pvmet-temp-fill {
+  height: 100%;
+  min-width: 3px;
+  border-radius: inherit;
+  transition: width 220ms ease, background-color 220ms ease, box-shadow 220ms ease;
+}
+
+.hmi-pvmet-temp-fill--normal {
+  background: linear-gradient(90deg, #4fc3f7, var(--color-running));
+  box-shadow: 0 0 9px rgba(66, 215, 131, 0.34);
+}
+
+.hmi-pvmet-temp-fill--warm {
+  background: linear-gradient(90deg, var(--color-running), var(--color-warning));
+  box-shadow: 0 0 9px rgba(255, 212, 71, 0.32);
+}
+
+.hmi-pvmet-temp-fill--hot {
+  background: linear-gradient(90deg, var(--color-warning), var(--color-fault));
+  box-shadow: 0 0 10px rgba(255, 89, 100, 0.38);
+}
+
+.hmi-pvmet-temp-fill--offline {
+  min-width: 0;
+  background: var(--color-offline);
+}
+
+.hmi-system-panel__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hmi-system-panel__wide {
+  grid-column: 1 / -1;
+}
+
+.hmi-system-panel__wide strong {
+  color: var(--color-warning);
+  font-size: clamp(13px, 1.1vw, 16px);
+  white-space: normal;
+}
+
+.hmi-alarm-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.hmi-alarm-list--empty {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-dim);
+  border: 1px dashed rgba(75, 96, 124, 0.48);
+  border-radius: 7px;
+  background: rgba(19, 27, 37, 0.45);
+}
+
+.hmi-alarm-list__items {
+  min-height: 0;
+  flex: 1 1 auto;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow: auto;
+  padding-right: 3px;
+}
+
+.hmi-alarm-item {
+  display: grid;
+  grid-template-columns: 72px minmax(82px, 118px) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 31px;
+  padding: 6px 8px;
+  border: 1px solid rgba(75, 96, 124, 0.45);
+  border-left: 3px solid var(--alarm-accent, var(--color-standby));
+  border-radius: 6px;
+  background: rgba(19, 27, 37, 0.76);
+  font-size: 11px;
+}
+
+.alarm--critical,
+.alarm--fault { --alarm-accent: var(--color-fault); }
+.alarm--warning { --alarm-accent: var(--color-warning); }
+.alarm--info { --alarm-accent: var(--color-standby); }
+
+.hmi-alarm-item__severity {
+  color: var(--alarm-accent, var(--color-standby));
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hmi-alarm-item__code,
+.hmi-alarm-item__device {
+  color: var(--color-text-dim);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.hmi-alarm-item__msg {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hmi-alarm-item__device {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hmi-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+.hmi-modal {
+  width: min(920px, 100%);
+  max-height: min(760px, calc(100dvh - 36px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(75, 96, 124, 0.7);
+  border-radius: 8px;
+  background: #0c121a;
+  box-shadow: 0 22px 70px rgba(0, 0, 0, 0.48);
+}
+
+.hmi-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(75, 96, 124, 0.48);
+  background: rgba(19, 27, 37, 0.78);
+}
+
+.hmi-modal__header h2 {
+  color: var(--color-text-head);
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hmi-modal__header span {
+  color: var(--color-text-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.hmi-modal__close {
+  min-height: 30px;
+  padding: 6px 10px;
+  color: var(--color-text-head);
+  border: 1px solid rgba(75, 96, 124, 0.62);
+  border-radius: 6px;
+  background: rgba(10, 15, 22, 0.84);
+  cursor: pointer;
+}
+
+.hmi-modal__close:hover,
+.hmi-modal__close:focus-visible {
+  outline: none;
+  border-color: rgba(255, 194, 71, 0.72);
+}
+
+.hmi-modal__body {
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+}
+
+.hmi-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hmi-detail-grid--wide {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.hmi-detail-row,
+.hmi-detail-alarms {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(75, 96, 124, 0.46);
+  border-radius: 7px;
+  background: rgba(19, 27, 37, 0.64);
+}
+
+.hmi-detail-row span,
+.hmi-detail-alarms > span {
+  display: block;
+  color: var(--color-text-dim);
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hmi-detail-row strong,
+.hmi-detail-alarms > strong {
+  display: block;
+  margin-top: 5px;
+  overflow: hidden;
+  color: var(--color-text-head);
+  font-family: var(--mono);
+  font-size: 16px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hmi-detail-alarms {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.hmi-detail-alarm {
+  display: grid;
+  grid-template-columns: 80px 150px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(75, 96, 124, 0.45);
+}
+
+.hmi-detail-alarm b {
+  color: var(--color-warning);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hmi-detail-alarm span {
+  color: var(--color-text-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.hmi-detail-alarm em {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hmi-history-chart {
+  min-height: 340px;
+}
+
+.hmi-chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.hmi-chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hmi-seg {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid rgba(75, 96, 124, 0.55);
+  border-radius: 7px;
+  background: rgba(8, 12, 18, 0.66);
+}
+
+.hmi-seg-btn {
+  min-height: 26px;
+  min-width: 42px;
+  padding: 4px 8px;
+  color: var(--color-text-dim);
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hmi-seg-btn--active {
+  color: var(--color-text-head);
+  background: rgba(34, 223, 245, 0.16);
+}
+
+.hmi-chart-placeholder {
+  min-height: 240px;
+  display: grid;
+  place-items: center;
+  color: var(--color-text-dim);
+  border: 1px dashed rgba(75, 96, 124, 0.48);
+  border-radius: 8px;
+  background: rgba(19, 27, 37, 0.38);
+}
+
+.hmi-chart-placeholder--err {
+  color: var(--color-fault);
+}
+
+@media (max-height: 720px) and (min-width: 821px) {
+  .hmi-dashboard {
+    grid-template-rows: 46px 72px minmax(0, 1fr) 126px;
+    padding: 6px 10px;
+  }
+
+  .hmi-kpi-card {
+    padding: 8px 12px;
+  }
+
+  .hmi-kpi-sub,
+  .hmi-brand-sub,
+  .hmi-panel-subtitle {
+    display: none;
+  }
+
+  .hmi-kpi-value {
+    font-size: clamp(19px, 1.6vw, 26px);
+  }
+
+  .hmi-node--plate {
+    gap: 2px;
+    padding: 6px 8px;
+  }
+
+  .hmi-flow-metric strong {
+    font-size: 10px;
+  }
+
+  .hmi-pvmet-panel,
+  .hmi-system-panel,
+  .hmi-alarm-list {
+    padding: 8px 10px;
+  }
+}
+
+@media (max-width: 1120px) {
+  :root {
+    --gap: 8px;
+  }
+
+  .hmi-dashboard {
+    padding: 6px 8px;
+  }
+
+  .hmi-header {
+    grid-template-columns: minmax(150px, 0.85fr) auto minmax(132px, 0.7fr);
+    gap: 8px;
+  }
+
+  .hmi-header-status {
+    gap: 8px;
+    padding: 6px 9px;
+  }
+
+  .hmi-pill {
+    font-size: 9px;
+    letter-spacing: 0.06em;
+  }
+
+  .hmi-flow-label-svg {
+    display: none;
+  }
+
+  .hmi-node--inverter {
+    padding: 8px 9px;
+  }
+
+  .hmi-node__power {
+    font-size: 19px;
+  }
+
+  .hmi-flow-metric span {
+    font-size: 8px;
+  }
+
+  .hmi-flow-metric strong {
+    font-size: 9px;
+  }
+
+  .hmi-sdm-phase {
+    gap: 3px;
+  }
+
+  .hmi-panel-ts {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  body {
+    overflow: auto;
+  }
+
+  .hmi-dashboard {
+    height: auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+    padding: 10px;
+  }
+
+  .hmi-header {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+
+  .hmi-header-status {
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+
+  .hmi-header-clock {
+    text-align: left;
+  }
+
+  .hmi-kpi-strip,
+  .hmi-bottom-grid,
+  .hmi-pvmet-grid,
+  .hmi-system-panel__grid,
+  .hmi-detail-grid,
+  .hmi-detail-grid--wide {
+    grid-template-columns: 1fr;
+  }
+
+  .hmi-diagram {
+    overflow: visible;
+  }
+
+  .hmi-diagram__header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .hmi-diagram__title {
+    white-space: normal;
+  }
+
+  .hmi-process-stage {
+    height: auto;
+    display: grid;
+    gap: 8px;
+    overflow: visible;
+    padding: 8px;
+  }
+
+  .hmi-flow-svg {
+    display: none;
+  }
+
+  .hmi-process-stage > div:not(.hmi-node) {
+    display: grid;
+    gap: 8px;
+  }
+
+  .hmi-node {
+    position: relative;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 70px;
+  }
+
+  .hmi-node--sdm {
+    min-height: 220px;
+  }
+
+  .hmi-node--grid-total {
+    min-height: 190px;
+  }
+
+  .hmi-alarm-item,
+  .hmi-detail-alarm {
+    grid-template-columns: 1fr;
+  }
+
+  .hmi-alarm-item__msg,
+  .hmi-detail-alarm em {
+    white-space: normal;
+  }
+
+  .hmi-alarm-item__device {
+    text-align: left;
+  }
+
+  .hmi-modal-backdrop {
+    align-items: stretch;
+    padding: 10px;
+  }
+
+  .hmi-chart-header,
+  .hmi-chart-controls {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

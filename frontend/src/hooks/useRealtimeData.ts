@@ -1,21 +1,64 @@
-import { useEffect, useState } from "react";
-import { io, Socket } from "socket.io-client";
+import { useEffect, useRef, useState } from "react";
+import { io } from "socket.io-client";
+import type { HmiRealtimePayload } from "../types/hmi";
 
-// Phase 2: replace `unknown` with the HmiRealtimePayload type from types/hmi.ts
-export function useRealtimeData(backendUrl: string): unknown {
-  const [data, setData] = useState<unknown>(null);
+const DEFAULT_URL = import.meta.env.VITE_BACKEND_URL ?? "http://localhost:8000";
+
+export interface RealtimeState {
+  data: HmiRealtimePayload | null;
+  isConnected: boolean;
+  lastError: string | null;
+  lastReceivedAt: Date | null;
+  ageMs: number | null;
+}
+
+export function useRealtimeData(backendUrl?: string): RealtimeState {
+  const url = backendUrl ?? DEFAULT_URL;
+  const [data, setData] = useState<HmiRealtimePayload | null>(null);
+  const [isConnected, setIsConnected] = useState(false);
+  const [lastError, setLastError] = useState<string | null>(null);
+  const [lastReceivedAt, setLastReceivedAt] = useState<Date | null>(null);
+  const [ageMs, setAgeMs] = useState<number | null>(null);
+
+  // Ref so the age-timer can read the latest value without being a dep.
+  const lastReceivedAtRef = useRef<Date | null>(null);
 
   useEffect(() => {
-    const socket: Socket = io(backendUrl);
+    const socket = io(url);
 
-    socket.on("hmi:realtime", (payload: unknown) => {
+    socket.on("connect", () => {
+      setIsConnected(true);
+      setLastError(null);
+    });
+    socket.on("disconnect", () => {
+      setIsConnected(false);
+    });
+    socket.on("connect_error", (err: Error) => {
+      setLastError(err.message);
+    });
+    socket.on("hmi:realtime", (payload: HmiRealtimePayload) => {
+      const now = new Date();
+      lastReceivedAtRef.current = now;
+      setLastReceivedAt(now);
       setData(payload);
     });
 
     return () => {
       socket.disconnect();
     };
-  }, [backendUrl]);
+  }, [url]);
 
-  return data;
+  // Update ageMs every 500 ms from the ref — not synchronous setState in effect.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setAgeMs(
+        lastReceivedAtRef.current
+          ? Date.now() - lastReceivedAtRef.current.getTime()
+          : null,
+      );
+    }, 500);
+    return () => window.clearInterval(id);
+  }, []);
+
+  return { data, isConnected, lastError, lastReceivedAt, ageMs };
 }

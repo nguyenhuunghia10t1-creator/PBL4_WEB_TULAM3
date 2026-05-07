@@ -20,8 +20,18 @@ Giai đoạn 3 (Backend API) đã HOÀN THÀNH — 164/164 tests xanh (82 Stage 
 - backend/requirements.txt: DONE
 - backend/Dockerfile: DONE
 - frontend/: DONE (Vite + React + TS scaffold)
-- frontend/src/types/hmi.ts: STUB
-- frontend/src/hooks/useRealtimeData.ts: STUB
+- frontend/src/types/hmi.ts: DONE (HmiRealtimePayload + all sub-types per §11.3)
+- frontend/src/hooks/useRealtimeData.ts: DONE (typed, isConnected, VITE_BACKEND_URL)
+- frontend/src/hooks/useHistoryPower.ts: DONE
+- frontend/src/pages/Dashboard.tsx: DONE
+- frontend/src/components/KpiStrip.tsx: DONE
+- frontend/src/components/ProcessDiagram.tsx: DONE
+- frontend/src/components/InverterCard.tsx: DONE
+- frontend/src/components/Sdm630Panel.tsx: DONE
+- frontend/src/components/Pvmet75Panel.tsx: DONE
+- frontend/src/components/AlarmList.tsx: DONE
+- frontend/src/components/HistoryChart.tsx: DONE
+- frontend/src/hmi.css: DONE (dark theme, status colors, responsive)
 - docker-compose.yml: DONE
 
 ## Roadmap — làm đúng thứ tự này
@@ -197,13 +207,21 @@ Step 3.3: influx_writer.py — InfluxDB Point builder + write_snapshot() — DON
 Step 3.4: history.py — query_power_history() cho REST endpoint — DONE
 Step 3.5: main.py — FastAPI lifespan, Socket.IO emit, GET /api/history/power — DONE
 
-### Giai đoạn 4 — Frontend
-Step 4.1: types/hmi.ts — TypeScript interfaces khớp payload section 11.3
-Step 4.2: hooks/useRealtimeData.ts — Socket.IO + reconnect
-Step 4.3: pages/Dashboard.tsx — layout KPI + cards
-Step 4.4: components/InverterCard.tsx
-Step 4.5: components/GridCard.tsx
-Step 4.6: components/WeatherCard.tsx
+### Giai đoạn 4 — Frontend — DONE (2026-05-02)
+Step 4.1: types/hmi.ts — TypeScript interfaces khớp payload section 11.3 — DONE
+Step 4.2: hooks/useRealtimeData.ts — Socket.IO + isConnected state, VITE_BACKEND_URL — DONE
+Step 4.3: pages/Dashboard.tsx — 5-zone layout, wire trực tiếp useRealtimeData, loading/offline states — DONE
+Step 4.4: components/InverterCard.tsx — status badge, Pac/Udc/Uac/Freq/Energy, alarm indicator — DONE
+Step 4.5: components/Sdm630Panel.tsx — U/I/P per phase + P_Total/E_Total/Freq/PF — DONE
+Step 4.6: components/Pvmet75Panel.tsx — Irradiance/Ambient_Temp/Module_Temp, Normal|Stale|Offline — DONE
+Step 4.7: components/KpiStrip.tsx — P_total/E_total/System_Status/Active_Alarm, live/offline indicator — DONE
+Step 4.8: components/ProcessDiagram.tsx — PV→INV1/2/3→SDM630, INV4 riêng, P_total từ kpi — DONE
+Step 4.9: components/AlarmList.tsx — severity colors, device_id (không dùng device) — DONE
+Step 4.10: hooks/useHistoryPower.ts — GET /api/history/power, parse {points:[...]} — DONE
+Step 4.11: components/HistoryChart.tsx — Recharts LineChart, connectNulls=false cho gap-fill — DONE
+Step 4.12: hmi.css — dark theme, status colors per thiet_ke_hmi_solar_pv.md, responsive — DONE
+Build: npm run build — PASS (Vite 8, 627 kB bundle — Recharts expected)
+Lint: npm run lint — PASS (0 errors)
 
 ### Giai đoạn 5 — Test
 Step 5.1: tests/mock_modbus_server.py — mock device trả dữ liệu giả
@@ -284,6 +302,55 @@ Verification:
 Remaining risks:
 - Dependency versions are still mostly ranges/unpinned; treat that as broader reproducibility hardening, not a Stage 4 blocker.
 - Docker image build was not re-run in this verification-only batch.
+
+## Decisions made — Stage 4 (2026-05-02)
+- **No Tailwind**: dùng plain CSS trong `frontend/src/hmi.css` (import từ `index.css`). Không thêm dependency mới.
+- **No mock default**: Dashboard wire trực tiếp `useRealtimeData()`; khi `!isConnected && data===null` hiển thị "Đang kết nối"; khi `isConnected && data===null` hiển thị "Chờ dữ liệu đầu tiên". Không có mock path.
+- **P_total trong ProcessDiagram**: lấy từ `payload.kpi.P_total` — KHÔNG tự tính lại `SDM_P_Total + INV4_Pac` ở frontend. Đúng với CLAUDE.md và ràng buộc audit.
+- **alarm.device_id**: AlarmList dùng `alarm.device_id` (không phải `alarm.device`) — khớp backend contract.
+- **INVx_Status**: không có `Stale` — chỉ Running/Standby/Fault/Offline trong `HmiInverterStatus`. `statusClass()` trong InverterCard.tsx không map Stale.
+- **PVmet status**: `Normal | Stale | Offline` trong `HmiPvmetStatus`; Stale → `status--warning` CSS class.
+- **SDM630**: không có field `Status` bắt buộc trong `HmiSdm630`; offline detection qua `last_update_at === null && P_Total === null`.
+- **useHistoryPower**: tất cả `setState` nằm trong `.then()/.catch()` async callbacks (không synchronous ở top-level effect) để pass `react-hooks/set-state-in-effect` ESLint rule. Tradeoff: khi params thay đổi, data cũ hiển thị cho đến khi fetch mới xong (không vấn đề vì params tĩnh).
+- **HistoryChart Tooltip**: cast `value` qua `typeof value !== "number"` thay vì annotate `number | null` để match Recharts `ValueType` generic.
+- **Chunk size warning**: Recharts 2.15 + React 19 = ~627 kB minified, vượt Vite 500 kB warning. Không phải error — chấp nhận; có thể lazy-import HistoryChart nếu cần sau.
+
+## Stage 4 frontend HMI refinement (2026-05-02)
+
+Scope:
+- Only frontend HMI was changed; no edits to `backend/**`, backend routes, payload builder, register map, or backend Docker config.
+- Frontend still uses Socket.IO event `hmi:realtime` and payload root keys `timestamp`, `kpi`, `inverters`, `sdm630`, `pvmet75`, `alarms`.
+- No new API, no fake data, no `Math.random`, no simulation/static event rows, and no frontend KPI recomputation.
+- Null/missing backend values render `--`; offline/stale/fault styling is derived from backend `Status` fields and `payload.alarms`.
+
+Files changed:
+- `frontend/src/pages/Dashboard.tsx` - added modal controller; inverter click opens realtime detail; `P_total` / `E_total` clicks open history chart; ESC/backdrop closes modal.
+- `frontend/src/components/KpiStrip.tsx` - made `P_total` and `E_total` clickable history controls; `Active_Alarm === null` renders `--`.
+- `frontend/src/components/ProcessDiagram.tsx` - rebuilt payload-driven process diagram: `PV Array -> DC IN -> INV -> AC OUT -> SDM630 -> GRID`; SVG flow lines for DC/AC/phase/bypass; inverter/SDM/grid click actions.
+- `frontend/src/components/HistoryChart.tsx` - uses existing `/api/history/power` via `useHistoryPower`; supports focus on `P_total` or `E_total`; no inverter history chart because backend has no per-inverter endpoint.
+- `frontend/src/components/Pvmet75Panel.tsx` - click opens realtime-only PVmet75 detail.
+- `frontend/src/components/SystemStatusPanel.tsx` and `AlarmList.tsx` - no-alarm/null display normalized to `--`; alarm list renders only `payload.alarms`.
+- `frontend/src/hooks/useHistoryPower.ts` - kept state updates inside async callbacks to pass ESLint `react-hooks/set-state-in-effect`.
+- `frontend/src/hmi.css` - desktop `100dvh` grid layout, process diagram as main area, bottom/event log internal scrolling, dark SCADA styling, compact cards.
+
+Visual refinements after screenshot review:
+- Process title changed to `PROCESS DIAGRAM · PV → DC → INVERTER → AC → SDM630 → GRID`.
+- PV illustration changed to cyan/blue mini module tiles similar to the visual reference, while keeping safe labels `PV Array 1..4`.
+- Right-side output card changed into a GRID visual with pylon icon; removed `UTILITY GRID` wording.
+- GRID visual shows clickable `P_total` as the main metric and clickable `E_total` below it.
+- INV4 bypass line remains separate to GRID/P_total per docs; frontend still does not compute `P_total`.
+
+Verification:
+- `npm.cmd run lint` from `frontend` - PASS.
+- `npm.cmd run build` from `frontend` - PASS after escalated rerun because Vite hit Windows sandbox `spawn EPERM`; only Vite chunk-size warning remains.
+- `py -3 -m pytest backend\tests\test_realtime.py backend\tests\test_history.py -p no:cacheprovider` - PASS, 67/67.
+- `git diff --name-only -- backend` - empty; backend was not modified.
+- Dev server check: `http://127.0.0.1:3000` returned HTTP 200 and served the updated `ProcessDiagram` module.
+
+Run notes:
+- Frontend dev: `cd frontend`; `npm.cmd run dev -- --host 127.0.0.1 --port 3000 --strictPort`.
+- Backend must also be running on `http://localhost:8000`; otherwise UI stays in connecting/waiting state.
+- For local full-stack dev, avoid running the Docker frontend container on port 3000 at the same time as the Vite dev server.
 
 ## Cách bắt đầu session mới
 Read CLAUDE.md and docs/session-notes.md, then continue with the next incomplete step.

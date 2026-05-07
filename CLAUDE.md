@@ -9,6 +9,22 @@ Bạn là AI coding agent cho dự án Web HMI giám sát hệ thống điện m
 - docs/thiet_ke_hmi_solar_pv.md     → thiết kế UI, màu sắc, layout, trạng thái hiển thị
 - docs/system_architecture.md       → cấu trúc module, data flow, lifecycle
 
+## Quy tac doc audit de tiet kiem token
+Mac dinh KHONG doc audit goc cu khi implement feature, fix bug thong thuong,
+hoac tiep tuc Stage 4 frontend. Dung cac file ngan gon hien hanh truoc:
+
+- docs/master_pre_stage4_fix_list.md  -> source of truth cho Pre-Stage-4 findings da dedupe/verify
+- docs/session-notes.md               -> nhat ky cac batch da sua va ket qua verify
+
+Chi tu dong doc audit goc khi task co lien quan truc tiep den audit, truy vet
+finding ban dau, doi chieu bao cao cu, hoac khi master fix list khong du ngu canh:
+
+- docs/pre_stage4_backend_api_audit.md
+
+Neu mot audit goc duoc nhac toi nhung khong ton tai trong repo, KHONG tim rong
+toan bo workspace; hay dung docs/master_pre_stage4_fix_list.md va bao lai file nao
+dang thieu.
+
 ## Stack
 - Backend:  Python 3.11, FastAPI, python-socketio, pymodbus 3.x, influxdb-client
 - Frontend: React 18, Vite, TypeScript, socket.io-client, Recharts, Tailwind CSS

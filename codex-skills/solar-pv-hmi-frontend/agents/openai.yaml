@@ -1,0 +1,4 @@
+interface:
+  display_name: "Solar PV HMI Frontend"
+  short_description: "Build frontend for this Solar HMI"
+  default_prompt: "Use $solar-pv-hmi-frontend to build or refactor the Solar PV HMI frontend while preserving the backend contract."

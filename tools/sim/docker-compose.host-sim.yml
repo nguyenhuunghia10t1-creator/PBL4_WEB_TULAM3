@@ -1,0 +1,12 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: tools/sim/backend.Dockerfile
+    environment:
+      DEVICE_CONFIG_PATH: /app/device_config.sim.yaml
+      CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173
+    volumes:
+      - ./tools/sim/runtime/device_config.sim.yaml:/app/device_config.sim.yaml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
