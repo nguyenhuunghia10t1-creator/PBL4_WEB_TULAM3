@@ -15,7 +15,7 @@ modbus_defaults:
 devices:
 - id: INV1
   type: sma_inverter
-  ip: modbus-sim
+  ip: 127.0.0.1
   port: 15031
   slave_id: 126
   protocol: modbus_tcp_sunspec
@@ -23,7 +23,7 @@ devices:
   polling_interval_ms: 2000
 - id: INV2
   type: sma_inverter
-  ip: modbus-sim
+  ip: 127.0.0.1
   port: 15032
   slave_id: 126
   protocol: modbus_tcp_sunspec
@@ -31,7 +31,7 @@ devices:
   polling_interval_ms: 2000
 - id: INV3
   type: sma_inverter
-  ip: modbus-sim
+  ip: 127.0.0.1
   port: 15033
   slave_id: 126
   protocol: modbus_tcp_sunspec
@@ -39,7 +39,7 @@ devices:
   polling_interval_ms: 2000
 - id: INV4
   type: sma_inverter
-  ip: modbus-sim
+  ip: 127.0.0.1
   port: 15034
   slave_id: 126
   protocol: modbus_tcp_sunspec
@@ -47,7 +47,7 @@ devices:
   polling_interval_ms: 2000
 - id: SDM630
   type: power_meter
-  ip: modbus-sim
+  ip: 127.0.0.1
   port: 15021
   slave_id: 2
   protocol: modbus_tcp_to_rtu
@@ -56,7 +56,7 @@ devices:
   energy_mode: total_kwh
 - id: PVmet75
   type: weather_station
-  ip: modbus-sim
+  ip: 127.0.0.1
   port: 15023
   slave_id: 60
   protocol: modbus_tcp_to_rtu_sunspec

@@ -101,6 +101,21 @@ function lineClass(state: LineState, extra = ""): string {
   return `hmi-flow-line hmi-flow-line--${state}${extra ? ` ${extra}` : ""}`;
 }
 
+function pulseClass(state: LineState, extra = ""): string {
+  return `hmi-flow-pulse hmi-flow-pulse--${state}${extra ? ` ${extra}` : ""}`;
+}
+
+function meterGridLineState(payload: HmiRealtimePayload, alarm: HmiAlarm | null): LineState {
+  const pTotal = payload.sdm630.P_Total;
+  const sourceState: LineState = pTotal === null
+    ? "offline"
+    : Math.abs(pTotal) > 0.05
+      ? "live"
+      : "idle";
+
+  return lineStateWithTargetAlarm(sourceState, alarm);
+}
+
 function fmt(value: number | null | undefined, decimals = 2, unit = ""): string {
   if (value === null || value === undefined) return "--";
   return `${value.toFixed(decimals)}${unit}`;
@@ -445,8 +460,15 @@ function FlowOverlay({
     gridL: BOX.grid.x,
   };
   const sdmCenterY = BOX.sdm.y + BOX.sdm.h / 2;
+  const meterGridState = meterGridLineState(payload, sdmAlarm);
+  const meterGridPath = `M ${x.sdmR - 3} ${sdmCenterY} L ${x.gridL + 3} ${sdmCenterY}`;
   const gridBypassY = BOX.grid.y + BOX.grid.h - 30;
   const inv4RailY = flowRailY(ROWS[3].y);
+  const bypassPath = `M ${x.acR - 4} ${inv4RailY} L ${x.gridL - 28} ${inv4RailY} L ${x.gridL - 28} ${gridBypassY} L ${x.gridL} ${gridBypassY}`;
+  const bypassState = lineStateWithTargetAlarm(
+    inverterLineState(payload.inverters.INV4),
+    null,
+  );
 
   return (
     <svg
@@ -477,16 +499,16 @@ function FlowOverlay({
         const dcState = dcLineState(payload, inverter);
         const acState = inverterLineState(inverter);
         const railY = flowRailY(row.y);
+        const dcPath = `M ${x.pvR - 4} ${railY} L ${x.invL + 6} ${railY}`;
+        const acPath = `M ${x.invR - 6} ${railY} L ${x.acL + 4} ${railY}`;
         return (
           <g key={row.id}>
-            <path
-              className={lineClass(dcState, "hmi-flow-line--dc")}
-              d={`M ${x.pvR - 4} ${railY} L ${x.invL + 6} ${railY}`}
-            />
-            <path
-              className={lineClass(acState, "hmi-flow-line--ac")}
-              d={`M ${x.invR - 6} ${railY} L ${x.acL + 4} ${railY}`}
-            />
+            <path className="hmi-flow-line-base hmi-flow-line-base--dc" d={dcPath} />
+            <path className={lineClass(dcState, "hmi-flow-line--dc")} d={dcPath} />
+            <path className={pulseClass(dcState, "hmi-flow-pulse--dc")} d={dcPath} />
+            <path className="hmi-flow-line-base hmi-flow-line-base--ac" d={acPath} />
+            <path className={lineClass(acState, "hmi-flow-line--ac")} d={acPath} />
+            <path className={pulseClass(acState, "hmi-flow-pulse--ac")} d={acPath} />
           </g>
         );
       })}
@@ -496,39 +518,73 @@ function FlowOverlay({
         const state = lineStateWithTargetAlarm(sourceState, sdmAlarm);
         const busX = x.sdmL - 28;
         const railY = flowRailY(row.y);
+        const phasePath = `M ${x.acR - 4} ${railY} L ${busX} ${railY} L ${busX} ${row.phaseY} L ${x.sdmL} ${row.phaseY}`;
         return (
-          <path
-            key={`${row.id}-sdm`}
-            className={lineClass(state, `hmi-flow-line--phase hmi-flow-line--${row.phaseClass}`)}
-            d={`M ${x.acR - 4} ${railY} L ${busX} ${railY} L ${busX} ${row.phaseY} L ${x.sdmL} ${row.phaseY}`}
-          />
+          <g key={`${row.id}-sdm`}>
+            <path
+              className={`hmi-flow-line-base hmi-flow-line-base--phase hmi-flow-line-base--${row.phaseClass}`}
+              d={phasePath}
+            />
+            <path
+              className={lineClass(state, `hmi-flow-line--phase hmi-flow-line--${row.phaseClass}`)}
+              d={phasePath}
+            />
+            <path
+              className={pulseClass(state, `hmi-flow-pulse--phase hmi-flow-pulse--${row.phaseClass}`)}
+              d={phasePath}
+            />
+          </g>
         );
       })}
 
-      <path
-        className={lineClass(lineStateWithTargetAlarm("live", sdmAlarm), "hmi-flow-line--ac hmi-flow-line--trunk")}
-        d={`M ${x.sdmR} ${sdmCenterY} L ${x.gridL} ${sdmCenterY}`}
-      />
+      <g className="hmi-flow-export">
+        <path
+          className="hmi-flow-line-base hmi-flow-line-base--meter-grid"
+          d={meterGridPath}
+        />
+        <path
+          className={lineClass(meterGridState, "hmi-flow-line--ac hmi-flow-line--meter-grid")}
+          d={meterGridPath}
+        />
+        <path
+          className={pulseClass(meterGridState, "hmi-flow-pulse--ac hmi-flow-pulse--meter-grid")}
+          d={meterGridPath}
+        />
+      </g>
 
       {ROWS.slice(0, 3).map((row) => {
         const sourceState = inverterLineState(payload.inverters[row.id]);
         const state = lineStateWithTargetAlarm(sourceState, sdmAlarm);
+        const exitPath = `M ${x.sdmR} ${row.phaseY} L ${x.gridL} ${row.phaseY}`;
         return (
-          <path
-            key={`${row.id}-grid`}
-            className={lineClass(state, `hmi-flow-line--phase hmi-flow-line--${row.phaseClass}`)}
-            d={`M ${x.sdmR} ${row.phaseY} L ${x.gridL} ${row.phaseY}`}
-          />
+          <g key={`${row.id}-grid`}>
+            <path
+              className={`hmi-flow-line-base hmi-flow-line-base--phase hmi-flow-line-base--${row.phaseClass}`}
+              d={exitPath}
+            />
+            <path
+              className={lineClass(state, `hmi-flow-line--phase hmi-flow-line--${row.phaseClass}`)}
+              d={exitPath}
+            />
+            <path
+              className={pulseClass(state, `hmi-flow-pulse--phase hmi-flow-pulse--${row.phaseClass}`)}
+              d={exitPath}
+            />
+          </g>
         );
       })}
 
-      <path
-        className={lineClass(
-          lineStateWithTargetAlarm(inverterLineState(payload.inverters.INV4), null),
-          "hmi-flow-line--ac hmi-flow-line--bypass",
-        )}
-        d={`M ${x.acR - 4} ${inv4RailY} L ${x.gridL - 28} ${inv4RailY} L ${x.gridL - 28} ${gridBypassY} L ${x.gridL} ${gridBypassY}`}
-      />
+      <g>
+        <path className="hmi-flow-line-base hmi-flow-line-base--bypass" d={bypassPath} />
+        <path
+          className={lineClass(bypassState, "hmi-flow-line--ac hmi-flow-line--bypass")}
+          d={bypassPath}
+        />
+        <path
+          className={pulseClass(bypassState, "hmi-flow-pulse--ac hmi-flow-pulse--bypass")}
+          d={bypassPath}
+        />
+      </g>
       <text className="hmi-flow-label-svg" x={x.acR + 18} y={inv4RailY - 14}>
         INV-4 + DC1 (single-phase bypass)
       </text>
@@ -568,7 +624,7 @@ export function ProcessDiagram({
     <section className="hmi-diagram">
       <div className="hmi-diagram__header">
         <div className="hmi-diagram__title">
-          {"PROCESS DIAGRAM · PV → DC → INVERTER → AC → SDM630 → GRID"}
+          {"PROCESS - PV / DC / INV / AC / SDM630 / GRID"}
         </div>
         <div className="hmi-diagram__legend">
           <div className="hmi-diagram__legend-item">

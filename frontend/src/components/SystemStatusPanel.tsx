@@ -34,7 +34,7 @@ export function SystemStatusPanel({ payload }: Props) {
       <div className="hmi-panel-heading">
         <div>
           <h3 className="hmi-panel-title">System Status</h3>
-          <span className="hmi-panel-subtitle">Realtime payload</span>
+          <span className="hmi-panel-subtitle">Realtime</span>
         </div>
         <span className={`hmi-status-badge ${statusClassName(kpi.System_Status)}`}>
           {kpi.System_Status}

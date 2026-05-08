@@ -20,7 +20,7 @@ export function AlarmList({ alarms }: Props) {
         <div className="hmi-panel-heading">
           <div>
             <h3 className="hmi-panel-title">Event Log</h3>
-            <span className="hmi-panel-subtitle">Backend alarms</span>
+            <span className="hmi-panel-subtitle">Active alarms</span>
           </div>
           <span className="hmi-status-badge status--normal">0 Active</span>
         </div>
@@ -34,7 +34,7 @@ export function AlarmList({ alarms }: Props) {
       <div className="hmi-panel-heading">
         <div>
           <h3 className="hmi-panel-title">Event Log</h3>
-          <span className="hmi-panel-subtitle">Backend alarms</span>
+          <span className="hmi-panel-subtitle">Active alarms</span>
         </div>
         <span className="hmi-status-badge status--fault">
           {alarms.length} Active

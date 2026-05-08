@@ -1,209 +1,183 @@
-# Hướng Dẫn Chạy Chương Trình Solar PV HMI
+# Huong Dan Chay Solar PV HMI
 
-File này nằm ở thư mục gốc của repo, không nằm trong `docs/`.
+File nay nam o thu muc goc repo:
 
-Bạn có 2 cách chạy chính:
-
-- **Chạy mô phỏng**: dùng Modbus simulator có sẵn trong `tools/sim/`, không cần cắm thiết bị thật.
-- **Chạy cắm thiết bị thật**: dùng IP, port, slave ID trong `backend/device_config.yaml` để đọc dữ liệu qua RJ45/Modbus TCP.
-
-Trước khi chạy bất kỳ cách nào, mở PowerShell và vào đúng thư mục repo.
-
-**Copy lệnh này trước:**
-
-```powershell
-Set-Location D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+```text
+D:\tailieuhoctapki2\PBL4_WEB_TULAM3
 ```
 
-## 1. Kiểm Tra Docker Trước Khi Chạy
+Co 2 che do chay khac nhau:
 
-Docker Desktop phải đang mở và đang dùng Linux containers.
+- **Chay test / smoke test bang simulator**: dung thiet bi Modbus gia trong `tools/sim/`, chay duoc o nha, khong can cam RJ45 hay thiet bi that.
+- **Chay that o lab**: khong chay simulator, backend doc cac IP/slave ID that trong `backend/device_config.yaml`.
 
-**Copy lệnh kiểm tra Docker:**
+Quy tac de khong nham:
+
+| Che do | Co chay `tools\sim\modbus_simulator.py`? | Co set `DEVICE_CONFIG_PATH`? | Backend doc tu |
+| --- | --- | --- | --- |
+| Test/simulator | Co | Co, tro vao `tools\sim\runtime\device_config.sim.yaml` | Thiet bi gia |
+| Chay that | Khong | Khong | `backend/device_config.yaml` |
+
+## 1. Chuan Bi Chung
+
+Mo PowerShell va vao dung thu muc repo:
+
+```powershell
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+```
+
+Kiem tra Docker Desktop dang chay:
 
 ```powershell
 docker version
-```
-
-**Copy lệnh kiểm tra Docker Compose:**
-
-```powershell
 docker compose version
 ```
 
-Nếu 2 lệnh trên báo lỗi thì mở Docker Desktop trước, đợi Docker chạy xong rồi thử lại.
+Neu 2 lenh tren loi, mo Docker Desktop, doi no ready roi chay lai.
 
-## 2. Chạy Mô Phỏng Bằng Docker
+## 2. Chay Test O Nha Bang Simulator
 
-Đây là cách nên dùng để test chương trình nhanh nhất, không cần cắm thiết bị thật.
-
-Chế độ này sẽ chạy đủ:
-
-- `modbus-sim`: giả lập thiết bị Modbus TCP.
-- `influxdb`: lưu dữ liệu lịch sử.
-- `backend`: đọc dữ liệu mô phỏng và emit `hmi:realtime`.
-- `frontend`: giao diện HMI ở port `3000`.
-
-**Copy lệnh chạy mô phỏng:**
-
-```powershell
-docker compose -f docker-compose.yml -f tools\sim\docker-compose.sim.yml up --build
-```
-
-Sau khi chạy, mở trình duyệt:
+Day la cach vua smoke test thanh cong. No kiem tra full duong phan mem:
 
 ```text
-http://localhost:3000
+fake Modbus simulator -> backend poller/decoder -> Socket.IO -> frontend
+                       -> InfluxDB -> /api/history/power
 ```
 
-**Copy lệnh kiểm tra backend còn sống không:**
+Can mo 4 terminal PowerShell.
+
+### Terminal 1 - InfluxDB
 
 ```powershell
-Invoke-RestMethod "http://localhost:8000/api/health"
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+docker compose up influxdb
 ```
 
-Kết quả đúng sẽ gần giống:
+Giu terminal nay mo.
 
-```text
-status
-------
-ok
-```
-
-**Copy lệnh kiểm tra dữ liệu lịch sử:**
+### Terminal 2 - Modbus Simulator
 
 ```powershell
-Invoke-RestMethod "http://localhost:8000/api/history/power?start=-24h&end=now()&interval=1h"
-```
-
-Nếu phần `points` có dữ liệu thì luồng mô phỏng đã chạy được:
-
-```text
-Thiết bị Modbus giả -> Backend poller/decoder -> Socket.IO hmi:realtime -> InfluxDB -> Frontend
-```
-
-**Copy lệnh xem log backend mô phỏng:**
-
-```powershell
-docker compose -f docker-compose.yml -f tools\sim\docker-compose.sim.yml logs -f backend
-```
-
-**Copy lệnh dừng mô phỏng:**
-
-```powershell
-docker compose -f docker-compose.yml -f tools\sim\docker-compose.sim.yml down
-```
-
-## 3. Chạy Mô Phỏng Khi Simulator Chạy Ngoài Docker
-
-Chỉ dùng cách này nếu bạn có Python thật trên Windows. Nếu `python` hoặc `py` bị lỗi Microsoft Store alias thì dùng cách ở mục 2.
-
-Mở **Terminal 1** và chạy simulator.
-
-**Copy nguyên khối lệnh này trong Terminal 1:**
-
-```powershell
-Set-Location D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3
 $PY="C:\Users\nguye\AppData\Local\Python\bin\python.exe"
 & $PY -m pip install pymodbus pyyaml
-& $PY tools\sim\modbus_simulator.py --mode docker
+& $PY tools\sim\modbus_simulator.py --mode local
 ```
 
-Giữ Terminal 1 chạy, không tắt.
+Pass khi log co dang:
 
-Mở **Terminal 2** để chạy Docker stack.
+```text
+fake sample: P_total~... kW
+```
 
-**Copy nguyên khối lệnh này trong Terminal 2:**
+Giu terminal nay mo.
+
+### Terminal 3 - Backend Local
 
 ```powershell
-Set-Location D:\tailieuhoctapki2\PBL4_WEB_TULAM3
-docker compose -f docker-compose.yml -f tools\sim\docker-compose.host-sim.yml up --build
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+$PY="C:\Users\nguye\AppData\Local\Python\bin\python.exe"
+
+$env:DEVICE_CONFIG_PATH="tools\sim\runtime\device_config.sim.yaml"
+$env:INFLUXDB_URL="http://localhost:8086"
+$env:INFLUXDB_TOKEN="your-influxdb-api-token-here"
+$env:INFLUXDB_ORG="solar-hmi"
+$env:INFLUXDB_BUCKET="pv_data"
+$env:CORS_ALLOWED_ORIGINS="http://localhost:3000,http://localhost:5173"
+
+& $PY -m uvicorn app.main:socket_app --app-dir backend --host 0.0.0.0 --port 8000
 ```
 
-Sau đó mở:
+Neu bao `No module named uvicorn`, cai dependencies roi chay lai lenh uvicorn:
+
+```powershell
+& $PY -m pip install -r backend\requirements.txt
+& $PY -m uvicorn app.main:socket_app --app-dir backend --host 0.0.0.0 --port 8000
+```
+
+Pass khi thay:
+
+```text
+Application startup complete.
+Uvicorn running on http://0.0.0.0:8000
+```
+
+Giu terminal nay mo.
+
+### Terminal 4 - Frontend
+
+```powershell
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3\frontend
+npm.cmd run dev -- --host 127.0.0.1 --port 3000 --strictPort
+```
+
+Mo trinh duyet:
 
 ```text
 http://localhost:3000
 ```
 
-**Copy lệnh dừng stack host-sim:**
+Pass khi HMI hien so that tren inverter/SDM/PVmet, khong toan `--`.
+
+### Kiem Tra History API
+
+Cho backend chay khoang 30 giay, mo PowerShell khac va chay:
 
 ```powershell
-docker compose -f docker-compose.yml -f tools\sim\docker-compose.host-sim.yml down
+$r = Invoke-RestMethod "http://localhost:8000/api/history/power?start=-5m&end=now()&interval=1m"
+$r.points | Format-Table time,P_total,E_total -AutoSize
+$r.points | Where-Object { $null -ne $_.P_total -or $null -ne $_.E_total } | Format-Table time,P_total,E_total -AutoSize
 ```
 
-## 4. Chạy Với Thiết Bị Thật Qua RJ45
+Pass khi lenh thu hai hien it nhat mot dong co `P_total` va `E_total` la so.
+Dong dau tien rong van co the binh thuong vi Flux `createEmpty: true` tao bucket trong.
 
-Dùng mục này khi máy tính/backend host đã cắm vào mạng thiết bị thật.
+### Kiem Tra Stale / Offline
 
-Quan trọng:
+1. O Terminal 2 simulator, bam `Ctrl+C`.
+2. Quan sat frontend:
+   - Sau vai giay co `DEVICE_STALE` / warning.
+   - Sau nguong offline co `DEVICE_OFFLINE` / fault/offline.
+   - Gia tri thiet bi chuyen thanh `--`.
+3. Chay lai Terminal 2 simulator.
+4. Pass khi frontend recover lai so va trang thai running/normal.
 
-- Không dùng file `tools\sim\docker-compose.sim.yml`.
-- Không dùng file `tools\sim\docker-compose.host-sim.yml`.
-- Chỉ dùng `docker-compose.yml` chính.
-- Backend sẽ đọc thiết bị thật theo file `backend/device_config.yaml`.
+### Dung Che Do Test
 
-**Copy lệnh chạy thiết bị thật:**
+Bam `Ctrl+C` trong Terminal 4, 3, 2.
 
-```powershell
-Set-Location D:\tailieuhoctapki2\PBL4_WEB_TULAM3
-docker compose up --build
-```
-
-Khi chạy xong, các địa chỉ chính là:
-
-```text
-Frontend HMI: http://localhost:3000
-Backend API : http://localhost:8000
-InfluxDB    : http://localhost:8086
-```
-
-**Copy lệnh kiểm tra backend:**
-
-```powershell
-Invoke-RestMethod "http://localhost:8000/api/health"
-```
-
-**Copy lệnh kiểm tra dữ liệu lịch sử:**
-
-```powershell
-Invoke-RestMethod "http://localhost:8000/api/history/power?start=-24h&end=now()&interval=1h"
-```
-
-**Copy lệnh xem log backend khi chạy thiết bị thật:**
-
-```powershell
-docker compose logs -f backend
-```
-
-**Copy lệnh dừng chương trình chạy thiết bị thật:**
+Dung InfluxDB:
 
 ```powershell
 docker compose down
 ```
 
-## 5. Kiểm Tra Kết Nối Thiết Bị Thật Trước Khi Chạy
+Khong dung `docker compose down -v` neu khong muon xoa data InfluxDB.
 
-File cấu hình thiết bị thật đang là:
+## 3. Chay That O Lab Voi Thiet Bi RJ45
 
-```text
-backend/device_config.yaml
-```
+Che do nay dung khi may tinh/backend da ket noi vao mang thiet bi that.
 
-IP/port/slave ID hiện tại:
+Khac voi che do test:
 
-| Thiết bị | IP | Port | Slave ID | Function code | Chu kỳ poll |
-| --- | --- | --- | --- | --- | --- |
-| INV1 | `192.168.10.31` | `502` | `126` | `03` | `2000 ms` |
-| INV2 | `192.168.10.32` | `502` | `126` | `03` | `2000 ms` |
-| INV3 | `192.168.10.33` | `502` | `126` | `03` | `2000 ms` |
-| INV4 | `192.168.10.34` | `502` | `126` | `03` | `2000 ms` |
-| SDM630 | `192.168.10.21` | `502` | `2` | `04` | `2000 ms` |
-| PVmet75 | `192.168.10.23` | `502` | `60` | `03` | `5000 ms` |
+- Khong chay Terminal 2 simulator.
+- Khong set `DEVICE_CONFIG_PATH` tro vao `tools\sim\runtime\device_config.sim.yaml`.
+- Backend se tu doc config that tu `backend/device_config.yaml`.
 
-Trước khi chạy thật, nên kiểm tra port `502` của từng thiết bị.
+### 3.1. Kiem Tra Mang Thiet Bi
 
-**Copy nguyên khối lệnh kiểm tra kết nối Modbus TCP:**
+IP/port hien tai trong `backend/device_config.yaml`:
+
+| Thiet bi | IP | Port | Slave ID | Poll |
+| --- | --- | --- | --- | --- |
+| INV1 | `192.168.10.31` | `502` | `126` | `2000 ms` |
+| INV2 | `192.168.10.32` | `502` | `126` | `2000 ms` |
+| INV3 | `192.168.10.33` | `502` | `126` | `2000 ms` |
+| INV4 | `192.168.10.34` | `502` | `126` | `2000 ms` |
+| SDM630 | `192.168.10.21` | `502` | `2` | `2000 ms` |
+| PVmet75 | `192.168.10.23` | `502` | `60` | `5000 ms` |
+
+Truoc khi chay backend that, kiem tra port `502`:
 
 ```powershell
 Test-NetConnection 192.168.10.31 -Port 502
@@ -214,175 +188,259 @@ Test-NetConnection 192.168.10.21 -Port 502
 Test-NetConnection 192.168.10.23 -Port 502
 ```
 
-Kết quả tốt là:
+Pass khi tung thiet bi tra:
 
 ```text
 TcpTestSucceeded : True
 ```
 
-Nếu `TcpTestSucceeded` là `False`, kiểm tra theo thứ tự:
+Neu `False`, kiem tra day RJ45, switch, IP may tinh cung lop mang `192.168.10.x`, firewall, gateway TCP-to-RTU, va slave ID thuc te.
 
-1. Dây RJ45, switch, nguồn thiết bị.
-2. IP máy tính có cùng lớp mạng `192.168.10.x` chưa.
-3. Firewall Windows có chặn port `502` không.
-4. Thiết bị/gateway có bật Modbus TCP không.
-5. IP, port, slave ID trong `backend/device_config.yaml` có đúng thực tế không.
+### 3.2. Cach A - Chay That Bang Docker Compose
 
-## 6. Dấu Hiệu Chạy Đúng Khi Cắm Thiết Bị Thật
+Day la cach gon nhat khi Docker Desktop on dinh.
 
-Trong frontend `http://localhost:3000`, cần thấy:
+```powershell
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+docker compose up --build
+```
 
-- Trang kết nối được backend, không đứng mãi ở trạng thái connecting.
-- Header có thời gian sample cập nhật.
-- `INV1` đến `INV4` không bị `Offline` nếu inverter kết nối tốt.
-- `SDM630` có điện áp, dòng, công suất.
-- `PVmet75` có `Irradiance`, `Ambient_Temp`, `Module_Temp`.
-- Khi rút dây hoặc mất kết nối, sau ngưỡng offline backend trả `null`, không giữ giá trị cũ như dữ liệu hiện tại.
-
-Trong log backend, chú ý các lỗi này:
+Mo:
 
 ```text
-Cannot connect to Modbus TCP ...
-Modbus exception ...
-illegal address ...
-block length mismatch ...
-decode fail ...
-InfluxDB write failed ...
+http://localhost:3000
 ```
 
-**Copy lệnh xem 100 dòng log backend gần nhất:**
-
-```powershell
-docker compose logs --tail 100 backend
-```
-
-## 7. Những Việc Phải Xác Nhận Khi Commissioning
-
-Trước khi tin dữ liệu thật để báo cáo/vận hành, cần xác nhận:
-
-- `PVmet75 irradiance_source`: hiện đang là `poa`. Cần so sánh GHI/POA với nắng thực tế để biết nên dùng `poa` hay `ghi`.
-- `SDM630 energy_mode`: hiện là `total_kwh`. Cần xác nhận chiều đo công tơ trước khi tin `E_total`.
-- `byte_order` và `word_order`: hiện là `big/big`. Nếu SDM630 trả số rất vô lý, kiểm tra lại word order của đồng hồ.
-- `INVx_PVConn`: nếu PVConn báo disconnect thì inverter status sẽ thành `Fault`.
-- Alarm hiện tại mới là MVP: `DEVICE_OFFLINE`, `DEVICE_STALE`, `INVERTER_EVENT`. Các alarm điện áp, tần số, nhiệt độ, low-power-high-irradiance chưa phải bộ alarm vận hành đầy đủ.
-
-## 8. Chạy Test Code
-
-Chỉ chạy mục này nếu môi trường Python/NPM trên máy bạn hoạt động bình thường.
-
-### 8.1. Test backend
-
-**Copy nguyên khối lệnh test backend:**
-
-```powershell
-Set-Location D:\tailieuhoctapki2\PBL4_WEB_TULAM3
-$env:PYTHONDONTWRITEBYTECODE="1"
-py -3 -m pytest backend\tests -p no:cacheprovider
-```
-
-Nếu `py.exe` bị lỗi Microsoft Store alias, cần dùng đường dẫn Python thật hoặc chạy trong môi trường khác.
-
-### 8.2. Test frontend
-
-**Copy nguyên khối lệnh lint và build frontend:**
-
-```powershell
-Set-Location D:\tailieuhoctapki2\PBL4_WEB_TULAM3\frontend
-npm.cmd run lint
-npm.cmd run build
-Set-Location D:\tailieuhoctapki2\PBL4_WEB_TULAM3
-```
-
-## 9. Lỗi Thường Gặp
-
-### 9.1. Docker Desktop báo lỗi daemon hoặc `dockerDesktopLinuxEngine`
-
-Mở Docker Desktop trước, sau đó kiểm tra lại.
-
-**Copy lệnh kiểm tra lại Docker:**
-
-```powershell
-docker version
-```
-
-**Copy lệnh kiểm tra compose config:**
-
-```powershell
-docker compose config
-```
-
-Nếu vẫn lỗi:
-
-- Kiểm tra Docker Desktop có đang chạy không.
-- Kiểm tra Docker đang dùng Linux containers.
-- Kiểm tra WSL 2 engine trong Docker Desktop settings.
-
-### 9.2. Frontend mở được nhưng không có dữ liệu
-
-**Copy lệnh kiểm tra backend:**
+Kiem tra backend:
 
 ```powershell
 Invoke-RestMethod "http://localhost:8000/api/health"
 ```
 
-**Copy lệnh xem log backend:**
+Kiem tra history:
 
 ```powershell
-docker compose logs --tail 100 backend
+$r = Invoke-RestMethod "http://localhost:8000/api/history/power?start=-5m&end=now()&interval=1m"
+$r.points | Where-Object { $null -ne $_.P_total -or $null -ne $_.E_total } | Format-Table time,P_total,E_total -AutoSize
 ```
 
-Nếu backend ok nhưng frontend vẫn không nhận dữ liệu, kiểm tra `VITE_BACKEND_URL` trong `.env.example` hoặc `.env`.
-
-### 9.3. History không có `points`
-
-Đợi vài chu kỳ poll/emit để backend ghi InfluxDB, sau đó chạy lại lệnh này.
-
-**Copy lệnh kiểm tra history:**
+Xem log backend:
 
 ```powershell
-Invoke-RestMethod "http://localhost:8000/api/history/power?start=-24h&end=now()&interval=1h"
+docker compose logs -f backend
 ```
 
-Nếu vẫn rỗng, xem log backend và InfluxDB.
-
-**Copy lệnh xem log backend:**
-
-```powershell
-docker compose logs --tail 100 backend
-```
-
-**Copy lệnh xem log InfluxDB:**
-
-```powershell
-docker compose logs --tail 100 influxdb
-```
-
-## 10. Ghi Nhớ Khi Chuyển Giữa Mô Phỏng Và Thiết Bị Thật
-
-Nếu vừa chạy mô phỏng xong và muốn chuyển sang thiết bị thật, nên dừng mô phỏng trước.
-
-**Copy lệnh dừng mô phỏng Docker-only:**
-
-```powershell
-docker compose -f docker-compose.yml -f tools\sim\docker-compose.sim.yml down
-```
-
-Sau đó mới chạy thiết bị thật:
-
-```powershell
-docker compose up --build
-```
-
-Nếu vừa chạy thiết bị thật xong và muốn chuyển sang mô phỏng, nên dừng stack thật trước.
-
-**Copy lệnh dừng stack thật:**
+Dung:
 
 ```powershell
 docker compose down
 ```
 
-Sau đó mới chạy mô phỏng:
+### 3.3. Cach B - Chay That Bang Local Backend
+
+Dung cach nay khi muon tach log ro giong smoke test o nha.
+
+Terminal 1 - InfluxDB:
 
 ```powershell
-docker compose -f docker-compose.yml -f tools\sim\docker-compose.sim.yml up --build
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+docker compose up influxdb
 ```
+
+Terminal 2 - Backend real device:
+
+```powershell
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+$PY="C:\Users\nguye\AppData\Local\Python\bin\python.exe"
+
+Remove-Item Env:DEVICE_CONFIG_PATH -ErrorAction SilentlyContinue
+$env:INFLUXDB_URL="http://localhost:8086"
+$env:INFLUXDB_TOKEN="your-influxdb-api-token-here"
+$env:INFLUXDB_ORG="solar-hmi"
+$env:INFLUXDB_BUCKET="pv_data"
+$env:CORS_ALLOWED_ORIGINS="http://localhost:3000,http://localhost:5173"
+
+& $PY -m uvicorn app.main:socket_app --app-dir backend --host 0.0.0.0 --port 8000
+```
+
+Terminal 3 - Frontend:
+
+```powershell
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3\frontend
+npm.cmd run dev -- --host 127.0.0.1 --port 3000 --strictPort
+```
+
+Mo:
+
+```text
+http://localhost:3000
+```
+
+## 4. Dau Hieu Chay Dung
+
+### Khi test bang simulator
+
+- Terminal simulator co `fake sample`.
+- Backend startup complete, khong thay `poll fail` lien tuc.
+- Frontend hien Pac/Uac/Energy/Irradiance la so.
+- History API co `P_total` va `E_total` la so.
+- Tat simulator thi frontend chuyen stale/offline, bat lai thi recover.
+
+### Khi chay that
+
+- Backend khong dung mai o loi `Cannot connect to Modbus TCP`.
+- Inverter khong offline neu thiet bi dang ket noi tot.
+- SDM630 co dien ap gan muc thuc te, vi du khoang 220 V moi pha.
+- PVmet75 co `Irradiance`, `Ambient_Temp`, `Module_Temp`.
+- History API co diem `P_total`/`E_total` sau vai chu ky ghi InfluxDB.
+
+## 5. Nhung Muc Chi Xac Nhan Duoc O Lab
+
+Smoke test o nha chi xac nhan phan mem. Khi vao lab, can verify them:
+
+- `INVx_PVConn`: code dang gia dinh `0 = disconnected`; can xem enum thuc cua inverter.
+- `SDM630 byte_order/word_order`: config dang `big/big`; neu dien ap/cong suat ra so vo ly thi kiem tra word order dong ho.
+- `PVmet75 irradiance_source`: config dang `poa`; can so sanh POA/GHI voi thuc te.
+- `SDM630 energy_mode`: config dang `total_kwh`; can xac nhan chieu do/polarity cong to.
+- Influx write latency: neu Influx cham, realtime co the tre vi backend dang `await write_snapshot`.
+
+## 6. Dọn File Tạm Sau Khi Chay Test / Chay That
+
+Chay muc nay sau khi da dung backend, frontend, simulator va Docker stack.
+
+Dung cac terminal dang chay bang `Ctrl+C`, sau do dung Docker:
+
+```powershell
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+docker compose down
+```
+
+Lenh tren giu lai data InfluxDB. Neu muon xoa luon data InfluxDB test de nhe may hon, chi khi chac chan khong can data cu moi chay:
+
+```powershell
+docker compose down -v
+```
+
+### 6.1. Dọn file tạm bang PowerShell
+
+Mo **PowerShell**, khong phai Command Prompt. Dau nhac dung se co dang `PS ...>`.
+
+```powershell
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+
+Remove-Item -Recurse -Force .pytest_cache -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force backend\.pytest_cache -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force backend\.pytest_tmp_run -ErrorAction SilentlyContinue
+Get-ChildItem -Recurse -Directory -Filter __pycache__ -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+Get-ChildItem -Recurse -File -Filter *.pyc -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+```
+
+Neu muon bo thay doi runtime sim config sinh ra khi chay simulator, khong xoa file nay bang tay. Dung git restore:
+
+```powershell
+git restore -- tools/sim/runtime/device_config.sim.yaml
+```
+
+### 6.2. Don artifact bi Windows ACL deny
+
+Neu `git status` van canh bao khong doc duoc `.codex-tmp`, `.codex-basetemp`, hoac `backend\.pytest_tmp_run`, mo **PowerShell Run as Administrator** va chay:
+
+```powershell
+cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+
+takeown /R /F .codex-tmp /D Y
+icacls .codex-tmp /grant "$($env:USERNAME):(OI)(CI)F" /T
+Remove-Item -Recurse -Force .codex-tmp
+
+takeown /R /F .codex-basetemp /D Y
+icacls .codex-basetemp /grant "$($env:USERNAME):(OI)(CI)F" /T
+Remove-Item -Recurse -Force .codex-basetemp
+
+takeown /R /F backend\.pytest_tmp_run /D Y
+icacls backend\.pytest_tmp_run /grant "$($env:USERNAME):(OI)(CI)F" /T
+Remove-Item -Recurse -Force backend\.pytest_tmp_run
+```
+
+Neu thu muc nao bao `The system cannot find the file specified`, bo qua thu muc do vi no da khong ton tai.
+
+Neu van `Access denied`, reboot may roi chay lai PowerShell Run as Administrator.
+
+### 6.3. Neu lo mo Command Prompt thay vi PowerShell
+
+Command Prompt co dau nhac dang `C:\...>` va khong hieu `Remove-Item`. Khi do dung lenh `cmd` nay:
+
+```cmd
+cd /d D:\tailieuhoctapki2\PBL4_WEB_TULAM3
+
+takeown /R /F .codex-tmp /D Y
+icacls .codex-tmp /grant %USERNAME%:(OI)(CI)F /T
+rmdir /S /Q .codex-tmp
+
+takeown /R /F .codex-basetemp /D Y
+icacls .codex-basetemp /grant %USERNAME%:(OI)(CI)F /T
+rmdir /S /Q .codex-basetemp
+
+takeown /R /F backend\.pytest_tmp_run /D Y
+icacls backend\.pytest_tmp_run /grant %USERNAME%:(OI)(CI)F /T
+rmdir /S /Q backend\.pytest_tmp_run
+```
+
+### 6.4. Don Docker nang hon neu can
+
+Chi chay neu muon xoa image/build cache khong dung nua. Lenh nay co the anh huong cache cua project Docker khac:
+
+```powershell
+docker system prune
+```
+
+Khong chay `docker system prune -a --volumes` tru khi ban chac chan muon xoa ca image/cache/volume khong dung.
+
+## 7. Loi Thuong Gap
+
+### `uvicorn` is not recognized
+
+Dung Python module thay vi lenh truc tiep:
+
+```powershell
+$PY="C:\Users\nguye\AppData\Local\Python\bin\python.exe"
+& $PY -m uvicorn app.main:socket_app --app-dir backend --host 0.0.0.0 --port 8000
+```
+
+Neu van loi:
+
+```powershell
+& $PY -m pip install -r backend\requirements.txt
+```
+
+### Frontend khong co du lieu
+
+Kiem tra backend:
+
+```powershell
+Invoke-RestMethod "http://localhost:8000/api/health"
+```
+
+Neu backend ok, xem frontend dang goi dung backend URL chua:
+
+```text
+VITE_BACKEND_URL=http://localhost:8000
+```
+
+### History co `points` nhung mot so dong rong
+
+Binh thuong neu dong rong la bucket Flux khong co data. Loc dong co data that:
+
+```powershell
+$r = Invoke-RestMethod "http://localhost:8000/api/history/power?start=-5m&end=now()&interval=1m"
+$r.points | Where-Object { $null -ne $_.P_total -or $null -ne $_.E_total } | Format-Table time,P_total,E_total -AutoSize
+```
+
+### Chuyen tu test sang chay that
+
+Dung simulator va backend cu truoc. Sau do chay that phai dam bao:
+
+```powershell
+Remove-Item Env:DEVICE_CONFIG_PATH -ErrorAction SilentlyContinue
+```
+
+Neu con set `DEVICE_CONFIG_PATH=tools\sim\runtime\device_config.sim.yaml`, backend van dang doc thiet bi gia, khong doc thiet bi that.

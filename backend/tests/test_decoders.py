@@ -103,6 +103,17 @@ class TestDecodeAcc32Scaled:
     def test_zero(self) -> None:
         assert decode_acc32_scaled(0, 0, 0) == pytest.approx(0.0)
 
+    def test_sf_sentinel_returns_none(self) -> None:
+        # raw_sf == 0x8000 (NOT_IMPLEMENTED) → cannot scale → None.
+        # Without this guard, 10**-32768 underflows to 0.0 and Energy
+        # silently reports 0 kWh instead of unknown.
+        assert decode_acc32_scaled(0x0001, 0x86A0, 0x8000) is None
+
+    def test_sf_sentinel_returns_none_when_value_is_zero(self) -> None:
+        # Defence-in-depth: even with zero data, sentinel SF must yield None
+        # (not 0.0 from underflow) so callers see "unknown", not "zero".
+        assert decode_acc32_scaled(0, 0, 0x8000) is None
+
 
 class TestDecodeFloat32Be:
     def test_440(self) -> None:

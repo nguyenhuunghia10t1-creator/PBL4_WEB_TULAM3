@@ -52,11 +52,18 @@ def decode_sunspec_scaled_value(
     return value * (10.0 ** to_int16(raw_sf))
 
 
-def decode_acc32_scaled(high: int, low: int, raw_sf: int) -> float:
+def decode_acc32_scaled(high: int, low: int, raw_sf: int) -> float | None:
     """Decode acc32 (two registers, big-endian word order) with scale factor.
 
     Use for INVx_Energy (WH tag). acc32 is always unsigned.
+
+    Returns None when raw_sf holds the SunSpec NOT_IMPLEMENTED sentinel
+    (0x8000), matching decode_sunspec_scaled_value behaviour. Without this
+    guard, 10**-32768 underflows to 0.0, silently producing 0 kWh instead
+    of None for an unimplemented scale-factor register.
     """
+    if raw_sf == _SUNSPEC_NOT_IMPLEMENTED:
+        return None
     return to_uint32(high, low) * (10.0 ** to_int16(raw_sf))
 
 

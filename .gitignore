@@ -5,4 +5,10 @@ dist
 .venv
 
 .pytest_cache/
+.pytest_tmp_run/
 *.pyc
+
+# Windows ACL artifacts from earlier sessions; keep ignored until they
+# can be removed via elevated PowerShell.
+.codex-tmp/
+.codex-basetemp/

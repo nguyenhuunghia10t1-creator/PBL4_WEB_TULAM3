@@ -352,5 +352,80 @@ Run notes:
 - Backend must also be running on `http://localhost:8000`; otherwise UI stays in connecting/waiting state.
 - For local full-stack dev, avoid running the Docker frontend container on port 3000 at the same time as the Vite dev server.
 
+## Stage 4 frontend SCADA Pro one-screen refinement (2026-05-07)
+
+Scope:
+- Only frontend UI was changed; no edits to backend code, backend routes, realtime payload builder, history API, frontend data hooks, or `frontend/src/types/hmi.ts`.
+- Backend contract remains unchanged: Socket.IO `hmi:realtime`, REST `/api/history/power`, and `VITE_BACKEND_URL` are still the active interfaces.
+- No mock data, no new API, no UI library, and no `Math.random()` path were added.
+- `.claude/settings.local.json` remains untracked and was not edited.
+
+Files changed:
+- `frontend/src/hmi.css` - rebuilt the desktop layout density for a one-screen HMI: thinner header, shorter KPI row, larger process area, compact bottom dock, internal Event Log/modal scrolling, cleaner SCADA dark surfaces, lower glow/grid noise, tighter typography, and a `max-height: 780px` desktop rule targeting 1366x768-class screens.
+- `frontend/src/components/KpiStrip.tsx` - shortened secondary KPI copy from `History chart` to `Trend` and reduced the system-state subtitle for a denser KPI strip.
+- `frontend/src/components/ProcessDiagram.tsx` - shortened the process title to avoid desktop overflow while preserving the same payload-driven PV/DC/INV/AC/SDM630/GRID flow.
+- `frontend/src/components/Pvmet75Panel.tsx`, `SystemStatusPanel.tsx`, and `AlarmList.tsx` - shortened panel subtitles so the bottom dock fits better without page scroll.
+
+Design result:
+- Main desktop dashboard is now designed to fit inside `100dvh` at 1366x768 and larger without vertical page scroll.
+- Long alarm sets are constrained to the Event Log list via internal scrolling.
+- Device detail and history remain in modal surfaces with internal scrolling instead of expanding the main dashboard.
+- Null telemetry still renders as `--`; all status colors still come from backend-compatible states.
+
+Verification:
+- `npm.cmd run lint` from `frontend` - PASS.
+- `npm.cmd run build` from `frontend` - initial sandbox run hit Windows/Vite `spawn EPERM`; rerun outside sandbox - PASS.
+- Vite build warning remains: main JS chunk is larger than 500 kB because Recharts is bundled. This is warning-only and was already accepted previously.
+- `git diff --name-only -- backend` - empty.
+- `git diff --name-only -- frontend/src/types/hmi.ts frontend/src/hooks/useRealtimeData.ts frontend/src/hooks/useHistoryPower.ts` - empty.
+- Dev server started outside sandbox at `http://127.0.0.1:3000` - HTTP 200, PID 18844.
+
+## Pre-lab decoder hardening (2026-05-07)
+
+Scope:
+- Backend decoder fix only; no frontend, config, or realtime/payload changes.
+
+Files changed:
+- `backend/app/modbus/decoders.py` — `decode_acc32_scaled` now returns `None` when `raw_sf == 0x8000` (SunSpec NOT_IMPLEMENTED), mirroring `decode_sunspec_scaled_value`. Without this guard, `10**-32768` underflows to 0.0, so `INVx_Energy` silently reported `0 kWh` instead of unknown when an inverter firmware leaves `WH_SF` unimplemented. Return type updated to `float | None`.
+- `backend/tests/test_decoders.py` — added `test_sf_sentinel_returns_none` and `test_sf_sentinel_returns_none_when_value_is_zero` inside `TestDecodeAcc32Scaled`, mirroring the existing pattern used for `decode_sunspec_scaled_value`.
+
+Caller verification (no code change needed):
+- `backend/app/modbus/poller.py:_decode_register` already guards the post-decode `display_scale` multiplication with `if value is not None`. `None` from acc32 propagates cleanly to `decoded[reg.tag] = None`, then to the realtime payload as `Energy: null`, then renders as `--` in the HMI.
+- No other module imports `decode_acc32_scaled`.
+
+Decisions:
+- `_SUNSPEC_NOT_IMPLEMENTED = 0x8000` constant is reused (already defined at decoders.py:12) — not re-declared.
+- acc32 is unsigned, so the data sentinel does not apply on `high`/`low` themselves; only the SF register needs a guard.
+
+Verification:
+- `py -3 -m pytest backend\tests\test_decoders.py -p no:cacheprovider -v` — 30/30 PASS (28 existing + 2 new).
+- `py -3 -m pytest backend\tests --basetemp=backend\.pytest_tmp_run -p no:cacheprovider` — 190/190 PASS. Note: running pytest without the `--basetemp` override fails 14 setups with `PermissionError` on `C:\Users\nguye\AppData\Local\Temp\pytest-of-nguye\` — this is a pre-existing Windows ACL deny on the OS-level pytest tmp dir, NOT a regression. Same root cause as the `.codex-tmp/` and `.codex-basetemp/` ACL artifacts already noted.
+
+Run notes for next session (pre-lab smoke test):
+- `tools/sim/README.md` Local Backend Flow stays the recommended path on this Windows host.
+- After running the simulator + uvicorn, verify on the dashboard: inverter `Energy` is a positive number (decoder happy path), and System_Status transitions Normal → Warning → Fault when the simulator is killed (stale/offline path).
+
+## Process diagram dual-layer fix (2026-05-07)
+
+Scope:
+- Frontend HMI process diagram only; no backend, payload, or business-rule changes.
+
+Files changed:
+- `frontend/src/components/ProcessDiagram.tsx` — `FlowOverlay` wraps each connection in a `<g>` containing a base `<path>` (always-rendered solid topology) plus the existing state-driven active path. Bypass path string + state lifted out of JSX into local consts to share between layers. 15 base paths added (4 PV→INV DC, 4 INV→AC, 3 AC→SDM phase collectors, 3 SDM→Grid phase exits, 1 INV4 single-phase bypass).
+- `frontend/src/hmi.css` — 7 new CSS rules after `.hmi-flow-line-base--meter-grid` (line 587): `--dc`, `--ac`, `--phase`, `--l1/--l2/--l3`, `--bypass`. Solid stroke, no glow filter, opacity 0.34–0.38.
+
+Why:
+- Original render used a single state-driven path per connection. When `state==offline`, `hmi-flow-line--offline { opacity: 0.2 }` made topology near-invisible; combined with rail line at `flowRailY = y + 31` (≈11 px above the 7 px INV bottom accent strip = `::after` glow + `hmi-inv-bar`), the eye perceived rails as merging into the green/yellow status accent on running/standby cards. Topology must be fixed in SCADA convention — only flow indicators (color, animation, opacity) should track data state.
+- The meter→grid trunk already used the dual-layer pattern at ProcessDiagram.tsx:525-534 and hmi.css:583-587. This change applies the same pattern uniformly.
+
+Decisions:
+- Geometry kept untouched (`flowRailY`, `phaseY`, `BOX`, `ROWS` unchanged). Active layer state thresholds also unchanged.
+- Base layer chosen solid (no `stroke-dasharray`) so it visually distinct from the dashed/animated active layer regardless of color.
+- Standby case (yellow accent vs yellow `--color-ac` base at 0.38 opacity) flagged as the only at-risk pairing; if visual verify shows blending in lab, follow-up plan to either reroute railY to card center (`y` instead of `y+31`) or shrink the INV `::after` accent. Not bundled with this fix to keep scope small.
+
+Verification:
+- `npm.cmd --prefix frontend run build` — TypeScript + Vite build pass clean (633 modules transformed). Pre-existing chunk-size warning unrelated.
+- Visual check at `http://localhost:3000` with simulator running pending lab session: confirm topology stays put across Connecting → Live → Stale → Offline transitions; only active-layer dashes/colors animate.
+
 ## Cách bắt đầu session mới
 Read CLAUDE.md and docs/session-notes.md, then continue with the next incomplete step.

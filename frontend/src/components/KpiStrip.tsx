@@ -43,7 +43,7 @@ export function KpiStrip({ kpi, onOpenHistory }: Props) {
           {fmt(kpi.P_total, 2)}
           <span className="hmi-kpi-unit">kW</span>
         </div>
-        <span className="hmi-kpi-sub">History chart</span>
+        <span className="hmi-kpi-sub">Trend</span>
       </button>
 
       <button
@@ -56,7 +56,7 @@ export function KpiStrip({ kpi, onOpenHistory }: Props) {
           {fmt(kpi.E_total, 1)}
           <span className="hmi-kpi-unit">kWh</span>
         </div>
-        <span className="hmi-kpi-sub">History chart</span>
+        <span className="hmi-kpi-sub">Trend</span>
       </button>
 
       <div className={`hmi-kpi-card hmi-kpi-card--${statusTone(kpi.System_Status)}`}>
@@ -66,7 +66,7 @@ export function KpiStrip({ kpi, onOpenHistory }: Props) {
             {kpi.System_Status}
           </span>
         </div>
-        <span className="hmi-kpi-sub">Backend system state</span>
+        <span className="hmi-kpi-sub">Payload state</span>
       </div>
 
       <div className={`hmi-kpi-card ${kpi.Active_Alarm ? "hmi-kpi-card--warn" : "hmi-kpi-card--ok"}`}>

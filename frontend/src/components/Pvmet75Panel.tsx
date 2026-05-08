@@ -65,7 +65,7 @@ export function Pvmet75Panel({ pvmet, onOpenDetails }: Props) {
       <div className="hmi-pvmet-panel__header">
         <div>
           <h3 className="hmi-panel-title">PVmet75</h3>
-          <span className="hmi-panel-subtitle">Environmental sensor</span>
+          <span className="hmi-panel-subtitle">Sensor</span>
         </div>
         <span className={`hmi-status-badge ${statusClass(pvmet.Status)}`}>
           {pvmet.Status}
