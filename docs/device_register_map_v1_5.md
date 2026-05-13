@@ -92,7 +92,25 @@ Không được cộng thêm `INV1_Pac`, `INV2_Pac`, `INV3_Pac` vào `P_SDM630`,
 
 ### 2.2. Công thức chuyển đổi địa chỉ
 
-#### Thiết bị SunSpec / SMA inverter / PVmet75
+> ⚠️ **SMA inverter dùng convention khác với PVmet75.** Đã verify trên lab thật (cùng phần cứng các anh khóa trên đang dùng): SMA gateway map PDU address theo kiểu 1-based từ register 1, không phải 0-based từ register 40001.
+
+#### SMA inverter (SunSpec, đã verify trên lab)
+
+Với register dạng `4xxxx`:
+
+```text
+pymodbus_address_dec = protocol_register - 1
+```
+
+Ví dụ:
+
+```text
+protocol_register = 40200  (W register)
+pymodbus_address_dec = 40200 - 1 = 40199
+pymodbus_address_hex = 0x9D07
+```
+
+#### PVmet75 (SunSpec chuẩn)
 
 Với register dạng `4xxxx`:
 
@@ -103,9 +121,9 @@ pymodbus_address_dec = protocol_register - 40001
 Ví dụ:
 
 ```text
-protocol_register = 40200
-pymodbus_address_dec = 40200 - 40001 = 199
-pymodbus_address_hex = 0x00C7
+protocol_register = 40086  (POA Irradiance)
+pymodbus_address_dec = 40086 - 40001 = 85
+pymodbus_address_hex = 0x0055
 ```
 
 #### SDM630 input register

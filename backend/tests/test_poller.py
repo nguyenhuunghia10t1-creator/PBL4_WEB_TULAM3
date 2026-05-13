@@ -128,16 +128,16 @@ async def test_poll_once_decodes_inverter_pac_correctly() -> None:
     for block in plan.blocks:
         regs = [0] * block.count
         # Identify which registers fall in this block and inject test values.
-        # SunSpec convention: pac=W, sf=W_SF.
-        # Pac data at addr 199, sf at addr 200 → raw_w=1234 raw_w_sf=65534 (SF=-2)
+        # SunSpec convention: pac=W, sf=W_SF. SMA pymodbus addr = register - 1.
+        # Pac data at addr 40199, sf at addr 40200 → raw_w=1234 raw_w_sf=65534 (SF=-2)
         # → 1234 * 10^-2 = 12.34 W → display_scale 0.001 → 0.01234 kW
-        if block.start <= 199 < block.start + block.count:
-            regs[199 - block.start] = 1234
-            regs[200 - block.start] = 65534  # SF = -2
-        # Iac at 188 + A_SF at 191. raw=2214, sf=65535 (SF=-1) → 221.4 A
-        if block.start <= 188 < block.start + block.count:
-            regs[188 - block.start] = 2214
-            regs[191 - block.start] = 65535
+        if block.start <= 40199 < block.start + block.count:
+            regs[40199 - block.start] = 1234
+            regs[40200 - block.start] = 65534  # SF = -2
+        # Iac at 40188 + A_SF at 40191. raw=2214, sf=65535 (SF=-1) → 221.4 A
+        if block.start <= 40188 < block.start + block.count:
+            regs[40188 - block.start] = 2214
+            regs[40191 - block.start] = 65535
         pool.set_holding(
             inv1.ip, inv1.port, inv1.slave_id,
             block.start, block.count, regs,
@@ -372,14 +372,14 @@ def test_optional_register_in_own_block() -> None:
     mandatory_blocks = [b for b in plan.blocks if not b.optional]
 
     assert len(optional_blocks) >= 1, "Expected at least one optional block"
-    # Pdc_MPPT1 data address 642 must be in an optional block.
+    # Pdc_MPPT1 data address 40642 must be in an optional block (SMA addr = register - 1).
     pdc_in_optional = any(
-        b.start <= 642 < b.start + b.count for b in optional_blocks
+        b.start <= 40642 < b.start + b.count for b in optional_blocks
     )
-    assert pdc_in_optional, "INV1_Pdc_MPPT1 (addr 642) not in an optional block"
+    assert pdc_in_optional, "INV1_Pdc_MPPT1 (addr 40642) not in an optional block"
     # No mandatory register should be in an optional block.
     pdc_in_mandatory = any(
-        b.start <= 642 < b.start + b.count for b in mandatory_blocks
+        b.start <= 40642 < b.start + b.count for b in mandatory_blocks
     )
     assert not pdc_in_mandatory, "INV1_Pdc_MPPT1 must not share a mandatory block"
 

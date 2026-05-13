@@ -57,12 +57,13 @@ def test_inv_pac_register_definition() -> None:
     pac = next(
         r for r in devices["INV1"].register_group.registers if r.tag == "INV1_Pac"
     )
-    # INVx_Pac is the W register at pymodbus addr 199 with W_SF at addr 200.
-    assert pac.address == 199
+    # INVx_Pac is the W register (40200). SMA inverter uses pymodbus_address = register - 1
+    # (verified on lab hardware), so addr = 40199 and W_SF (40201) addr = 40200.
+    assert pac.address == 40199
     assert pac.fc == 3
     assert pac.quantity == 1
     assert pac.signed_value is True
-    assert pac.scale_address == 200
+    assert pac.scale_address == 40200
     # Loader normalises int16 + scale → int16_sf so poller picks the right decoder.
     assert pac.data_type == "int16_sf"
     assert pac.display_scale == pytest.approx(0.001)
@@ -73,8 +74,8 @@ def test_inv_iac_uses_unsigned_uint16_sf() -> None:
     iac = next(
         r for r in devices["INV1"].register_group.registers if r.tag == "INV1_Iac"
     )
-    assert iac.address == 188
-    assert iac.scale_address == 191
+    assert iac.address == 40188
+    assert iac.scale_address == 40191
     assert iac.signed_value is False
     assert iac.data_type == "uint16_sf"
 
@@ -85,9 +86,9 @@ def test_inv_energy_acc32_with_scale() -> None:
         r for r in devices["INV1"].register_group.registers
         if r.tag == "INV1_Energy"
     )
-    assert energy.address == 209
+    assert energy.address == 40209
     assert energy.quantity == 2
-    assert energy.scale_address == 211
+    assert energy.scale_address == 40211
     assert energy.data_type == "acc32_sf"
 
 

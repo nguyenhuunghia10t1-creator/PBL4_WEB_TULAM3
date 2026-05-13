@@ -15,8 +15,8 @@
   --color-dc: #22dff5;
   --color-ac: #ffc247;
   --color-l1: #ff6675;
-  --color-l2: #ffd447;
-  --color-l3: #4fc3f7;
+  --color-l2: #c084fc;
+  --color-l3: #fb923c;
   --color-running: #42d783;
   --color-standby: #a8b3c4;
   --color-warning: #ffd447;
@@ -71,7 +71,11 @@ button {
 }
 
 @keyframes hmi-flow-packet {
-  to { stroke-dashoffset: -104; }
+  to { stroke-dashoffset: -32; }
+}
+
+@keyframes hmi-flow-rail {
+  to { stroke-dashoffset: -16; }
 }
 
 .hmi-dashboard {
@@ -584,12 +588,6 @@ button {
   vector-effect: non-scaling-stroke;
 }
 
-.hmi-flow-line-base--meter-grid {
-  opacity: 0.34;
-  stroke: rgba(255, 194, 71, 0.52);
-  filter: url("#hmi-ac-glow");
-}
-
 .hmi-flow-line-base--dc {
   stroke: var(--color-dc);
   stroke-width: 3;
@@ -637,10 +635,13 @@ button {
 .hmi-flow-line--l3 { stroke: var(--color-l3); }
 
 .hmi-flow-line--live {
-  opacity: 0.34;
-  stroke-width: 2.2;
-  stroke-dasharray: 12 12;
+  opacity: 0.62;
+  stroke-width: 2.4;
+  stroke-dasharray: 8 8;
+  stroke-dashoffset: 0;
   filter: none;
+  animation: hmi-flow-rail 0.6s linear infinite;
+  will-change: stroke-dashoffset;
 }
 
 .hmi-flow-line--idle {
@@ -663,12 +664,6 @@ button {
   stroke-width: 3.3;
 }
 
-.hmi-flow-line--meter-grid {
-  stroke-width: 3.2;
-  stroke-dasharray: 8 8;
-  filter: url("#hmi-ac-glow");
-}
-
 .hmi-flow-line--bypass {
   stroke-width: 2.4;
 }
@@ -678,7 +673,7 @@ button {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 5;
-  stroke-dasharray: 18 86;
+  stroke-dasharray: 10 22;
   stroke-dashoffset: 0;
   opacity: 0;
   pointer-events: none;
@@ -688,7 +683,7 @@ button {
 
 .hmi-flow-pulse--live {
   opacity: 1;
-  animation: hmi-flow-packet 1.05s linear infinite;
+  animation: hmi-flow-packet 0.85s linear infinite;
 }
 
 .hmi-flow-pulse--dc {
@@ -702,7 +697,6 @@ button {
 }
 
 .hmi-flow-pulse--phase {
-  stroke-width: 5.2;
   filter: url("#hmi-ac-glow");
 }
 
@@ -710,13 +704,8 @@ button {
 .hmi-flow-pulse--l2 { stroke: var(--color-l2); }
 .hmi-flow-pulse--l3 { stroke: var(--color-l3); }
 
-.hmi-flow-pulse--meter-grid {
-  stroke-width: 5.4;
-}
-
 .hmi-flow-pulse--bypass {
-  stroke-width: 4.8;
-  stroke-dasharray: 20 96;
+  filter: url("#hmi-ac-glow");
 }
 
 .hmi-flow-label-svg {

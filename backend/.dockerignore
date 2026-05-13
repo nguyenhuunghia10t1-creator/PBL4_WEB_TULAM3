@@ -1,0 +1,24 @@
+# Pytest artifacts (cause "Access is denied" on Windows builds)
+.pytest_tmp_run/
+.pytest_cache/
+tests/
+conftest.py
+pytest.ini
+requirements-dev.txt
+
+# Python bytecode / caches
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Local secrets — backend reads from environment in compose
+.env
+.env.*
+
+# Editor / OS noise
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

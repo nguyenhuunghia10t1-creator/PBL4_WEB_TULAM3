@@ -10,6 +10,12 @@ import struct
 # SunSpec NOT_IMPLEMENTED sentinel for both uint16 (0x8000 = 32768)
 # and int16 (-32768, which is 0x8000 when read back as uint16 by pymodbus).
 _SUNSPEC_NOT_IMPLEMENTED = 0x8000
+# SunSpec NOT_IMPLEMENTED for uint16 data registers (e.g. Iac, Uac, Freq) and
+# uint32 accumulators (e.g. WH). When the inverter is in standby or the register
+# is not populated, it returns these values; without filtering they would scale
+# into bogus engineering units (e.g. 0xFFFF * 10^-1 = 6553.5).
+_SUNSPEC_NOT_IMPLEMENTED_UINT16 = 0xFFFF
+_SUNSPEC_NOT_IMPLEMENTED_UINT32 = 0xFFFFFFFF
 
 
 def to_int16(raw: int) -> int:
@@ -46,7 +52,11 @@ def decode_sunspec_scaled_value(
         Scaled engineering value, or None if the raw register holds the
         SunSpec NOT_IMPLEMENTED sentinel (0x8000). Caller must handle None.
     """
-    if raw_value == _SUNSPEC_NOT_IMPLEMENTED or raw_sf == _SUNSPEC_NOT_IMPLEMENTED:
+    if raw_sf == _SUNSPEC_NOT_IMPLEMENTED:
+        return None
+    if raw_value == _SUNSPEC_NOT_IMPLEMENTED:
+        return None
+    if not signed_value and raw_value == _SUNSPEC_NOT_IMPLEMENTED_UINT16:
         return None
     value = to_int16(raw_value) if signed_value else raw_value
     return value * (10.0 ** to_int16(raw_sf))
@@ -64,7 +74,10 @@ def decode_acc32_scaled(high: int, low: int, raw_sf: int) -> float | None:
     """
     if raw_sf == _SUNSPEC_NOT_IMPLEMENTED:
         return None
-    return to_uint32(high, low) * (10.0 ** to_int16(raw_sf))
+    combined = to_uint32(high, low)
+    if combined == _SUNSPEC_NOT_IMPLEMENTED_UINT32:
+        return None
+    return combined * (10.0 ** to_int16(raw_sf))
 
 
 def decode_float32_be(registers: list[int]) -> float:

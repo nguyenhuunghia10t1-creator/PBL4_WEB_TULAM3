@@ -83,65 +83,65 @@ register_groups:
   sma_inverter:
     - tag: "{device}_Iac"
       register: 40189
-      address: 188
+      address: 40188
       fc: 3
       quantity: 1
       data_type: "uint16"
       signed_value: false
       scale_register: 40192
-      scale_address: 191
+      scale_address: 40191
       unit: "A"
 
     - tag: "{device}_Uac"
       register: 40196
-      address: 195
+      address: 40195
       fc: 3
       quantity: 1
       data_type: "uint16"
       signed_value: false
       scale_register: 40199
-      scale_address: 198
+      scale_address: 40198
       unit: "V"
 
     - tag: "{device}_Pac"
       register: 40200
-      address: 199
+      address: 40199
       fc: 3
       quantity: 1
       data_type: "int16"
       signed_value: true
       scale_register: 40201
-      scale_address: 200
+      scale_address: 40200
       source_unit: "W"
       display_unit: "kW"
       display_scale: 0.001
 
     - tag: "{device}_Freq"
       register: 40202
-      address: 201
+      address: 40201
       fc: 3
       quantity: 1
       data_type: "uint16"
       signed_value: false
       scale_register: 40203
-      scale_address: 202
+      scale_address: 40202
       unit: "Hz"
 
     - tag: "{device}_Energy"
       register: 40210
-      address: 209
+      address: 40209
       fc: 3
       quantity: 2
       data_type: "acc32"
       scale_register: 40212
-      scale_address: 211
+      scale_address: 40211
       source_unit: "Wh"
       display_unit: "kWh"
       display_scale: 0.001
 
     - tag: "{device}_Alarm"
       register: 40226
-      address: 225
+      address: 40225
       fc: 3
       quantity: 2
       data_type: "uint32"
@@ -149,7 +149,7 @@ register_groups:
 
     - tag: "{device}_PVConn"
       register: 40300
-      address: 299
+      address: 40299
       fc: 3
       quantity: 1
       data_type: "uint16"
@@ -158,35 +158,35 @@ register_groups:
 
     - tag: "{device}_Idc"
       register: 40641
-      address: 640
+      address: 40640
       fc: 3
       quantity: 1
       data_type: "uint16"
       signed_value: false
       scale_register: 40624
-      scale_address: 623
+      scale_address: 40623
       unit: "A"
 
     - tag: "{device}_Udc"
       register: 40642
-      address: 641
+      address: 40641
       fc: 3
       quantity: 1
       data_type: "uint16"
       signed_value: false
       scale_register: 40625
-      scale_address: 624
+      scale_address: 40624
       unit: "V"
 
     - tag: "{device}_Pdc_MPPT1"
       register: 40643
-      address: 642
+      address: 40642
       fc: 3
       quantity: 1
       data_type: "uint16"
       signed_value: false
       scale_register: 40626
-      scale_address: 625
+      scale_address: 40625
       source_unit: "W"
       display_unit: "kW"
       display_scale: 0.001
