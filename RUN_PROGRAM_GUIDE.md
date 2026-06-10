@@ -107,7 +107,7 @@ Giu terminal nay mo.
 ### Terminal 4 - Frontend
 
 ```powershell
-cd D:\tailieuhoctapki2\PBL4_WEB_TULAM3\frontend
+cd D:\tailieuhoctapki2\saukhisua_chuasuadothi\PBL4_WEB_TULAM3\frontend
 npm.cmd run dev -- --host 127.0.0.1 --port 3000 --strictPort
 ```
 

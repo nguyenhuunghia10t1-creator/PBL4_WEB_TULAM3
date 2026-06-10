@@ -249,7 +249,7 @@ register_groups:
       data_type: "float32"
       source_unit: "W"
       display_unit: "kW"
-      display_scale: 0.001
+      display_scale: -0.001
 
     - tag: "SDM_P_L2"
       register: 30015
@@ -259,7 +259,7 @@ register_groups:
       data_type: "float32"
       source_unit: "W"
       display_unit: "kW"
-      display_scale: 0.001
+      display_scale: -0.001
 
     - tag: "SDM_P_L3"
       register: 30017
@@ -269,7 +269,7 @@ register_groups:
       data_type: "float32"
       source_unit: "W"
       display_unit: "kW"
-      display_scale: 0.001
+      display_scale: -0.001
 
     - tag: "SDM_P_Total"
       register: 30053
@@ -279,7 +279,7 @@ register_groups:
       data_type: "float32"
       source_unit: "W"
       display_unit: "kW"
-      display_scale: 0.001
+      display_scale: -0.001
 
     - tag: "SDM_PF"
       register: 30063

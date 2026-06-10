@@ -114,9 +114,9 @@ def f32_regs(value: float) -> list[int]:
     ]
 
 
-def make_slave_context() -> Any:
-    hr = ModbusSequentialDataBlock(0, [0] * 800)
-    ir = ModbusSequentialDataBlock(0, [0] * 400)
+def make_slave_context(hr_size: int = 800, ir_size: int = 400) -> Any:
+    hr = ModbusSequentialDataBlock(0, [0] * hr_size)
+    ir = ModbusSequentialDataBlock(0, [0] * ir_size)
     try:
         return SlaveContext(hr=hr, ir=ir, zero_mode=True)
     except TypeError:
@@ -150,25 +150,28 @@ def write_inverter(store: Any, index: int, t: float) -> dict[str, float]:
     freq = 50.0 + 0.03 * math.sin(t / 9.0)
     energy_kwh = 3000.0 + index * 120.0 + (t / 3600.0) * pac_kw
 
-    # SunSpec scaled values.
-    set_hr(store, 188, [round(iac * 10)])
-    set_hr(store, 191, [as_i16(-1)])
-    set_hr(store, 195, [round(uac * 10)])
-    set_hr(store, 198, [as_i16(-1)])
-    set_hr(store, 199, [as_i16(round(pac_w))])
-    set_hr(store, 200, [0])
-    set_hr(store, 201, [round(freq * 100)])
-    set_hr(store, 202, [as_i16(-2)])
-    set_hr(store, 209, u32_regs(round(energy_kwh * 1000)))
-    set_hr(store, 211, [0])
-    set_hr(store, 225, u32_regs(0))
-    set_hr(store, 299, [1])  # PVConn connected
-    set_hr(store, 623, [as_i16(-1)])
-    set_hr(store, 624, [as_i16(-1)])
-    set_hr(store, 625, [0])
-    set_hr(store, 640, [round(idc * 10)])
-    set_hr(store, 641, [round(udc * 10)])
-    set_hr(store, 642, [as_i16(round(pdc_w))])
+    # SMA gateway maps PDU addr as (register - 1), not (register - 40001).
+    # docs/device_register_map_v1_5.md §3 — must mirror lab convention or
+    # backend reads at addr 40188+ will land outside the data block.
+    base = 40000
+    set_hr(store, base + 188, [round(iac * 10)])
+    set_hr(store, base + 191, [as_i16(-1)])
+    set_hr(store, base + 195, [round(uac * 10)])
+    set_hr(store, base + 198, [as_i16(-1)])
+    set_hr(store, base + 199, [as_i16(round(pac_w))])
+    set_hr(store, base + 200, [0])
+    set_hr(store, base + 201, [round(freq * 100)])
+    set_hr(store, base + 202, [as_i16(-2)])
+    set_hr(store, base + 209, u32_regs(round(energy_kwh * 1000)))
+    set_hr(store, base + 211, [0])
+    set_hr(store, base + 225, u32_regs(0))
+    set_hr(store, base + 299, [1])  # PVConn connected
+    set_hr(store, base + 623, [as_i16(-1)])
+    set_hr(store, base + 624, [as_i16(-1)])
+    set_hr(store, base + 625, [0])
+    set_hr(store, base + 640, [round(idc * 10)])
+    set_hr(store, base + 641, [round(udc * 10)])
+    set_hr(store, base + 642, [as_i16(round(pdc_w))])
 
     return {"pac_kw": pac_kw, "energy_kwh": energy_kwh}
 
@@ -177,6 +180,9 @@ def write_sdm630(store: Any, inv_metrics: list[dict[str, float]], t: float) -> N
     inv1_to_inv3_kw = sum(item["pac_kw"] for item in inv_metrics[:3])
     total_w = inv1_to_inv3_kw * 1000.0
     per_phase_w = total_w / 3.0
+    # Match real-lab SDM630 direction: PV export is negative at the meter.
+    meter_total_w = -total_w
+    meter_phase_w = -per_phase_w
     voltage = [221.0, 220.5, 221.4]
     current = [per_phase_w / v for v in voltage]
     energy_kwh = 9000.0 + (t / 3600.0) * inv1_to_inv3_kw
@@ -188,10 +194,10 @@ def write_sdm630(store: Any, inv_metrics: list[dict[str, float]], t: float) -> N
         6: current[0],
         8: current[1],
         10: current[2],
-        12: per_phase_w,
-        14: per_phase_w,
-        16: per_phase_w,
-        52: total_w,
+        12: meter_phase_w,
+        14: meter_phase_w,
+        16: meter_phase_w,
+        52: meter_total_w,
         62: 0.99,
         70: 50.0 + 0.02 * math.sin(t / 10.0),
         72: energy_kwh,
@@ -257,7 +263,12 @@ async def main() -> None:
     config_path = write_sim_config(args.mode)
     print(f"wrote simulated backend config: {config_path}", flush=True)
 
-    stores = {device_id: make_slave_context() for device_id in DEVICE_PORTS}
+    stores = {
+        device_id: make_slave_context(
+            hr_size=41000 if device_id.startswith("INV") else 800,
+        )
+        for device_id in DEVICE_PORTS
+    }
     await update_loop_once(stores)
 
     server_tasks = [

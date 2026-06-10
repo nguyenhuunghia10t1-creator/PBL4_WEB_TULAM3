@@ -1,28 +1,30 @@
 /* Contract-safe Solar PV HMI */
 
 :root {
-  --color-bg: #05070a;
-  --color-bg-2: #091019;
-  --color-surface: #0d131b;
-  --color-surface-2: #121a24;
-  --color-surface-3: #182230;
-  --color-border: #2a3544;
-  --color-border-2: #3a485c;
-  --color-text: #c5cfda;
-  --color-text-dim: #8b97a6;
-  --color-text-muted: #667283;
-  --color-text-head: #f4f8fc;
-  --color-dc: #22dff5;
-  --color-ac: #ffc247;
-  --color-l1: #ff6675;
-  --color-l2: #c084fc;
-  --color-l3: #fb923c;
-  --color-running: #42d783;
-  --color-standby: #a8b3c4;
-  --color-warning: #ffd447;
-  --color-fault: #ff5964;
-  --color-offline: #526071;
-  --radius: 8px;
+  --color-bg: #eef1f6;
+  --color-bg-2: #e7ecf3;
+  --color-surface: #ffffff;
+  --color-surface-2: #fafbfd;
+  --color-surface-3: #f1f4f9;
+  --color-border: #e2e7ef;
+  --color-border-2: #cdd5e0;
+  --color-text: #1f2a37;
+  --color-text-dim: #5b6776;
+  --color-text-muted: #8a94a3;
+  --color-text-head: #0f1722;
+  --color-dc: #38bdf8;
+  --color-ac: #f59e0b;
+  --color-l1: #ef4444;
+  --color-l2: #a855f7;
+  --color-l3: #f97316;
+  --color-running: #10b981;
+  --color-standby: #94a3b8;
+  --color-warning: #f59e0b;
+  --color-fault: #ef4444;
+  --color-offline: #94a3b8;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --radius: 10px;
   --gap: 8px;
   --font: system-ui, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "JetBrains Mono", Consolas, monospace;
@@ -48,8 +50,7 @@ body {
   min-height: 100dvh;
   overflow: hidden;
   color: var(--color-text);
-  background:
-    linear-gradient(180deg, #07101a 0%, #05070a 58%, #030507 100%);
+  background: var(--color-bg);
   font-family: var(--font);
   font-size: 14px;
   line-height: 1.4;
@@ -94,10 +95,10 @@ button {
   position: fixed;
   inset: 0;
   z-index: -1;
-  opacity: 0.16;
+  opacity: 0.5;
   background-image:
-    linear-gradient(rgba(70, 91, 118, 0.3) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(70, 91, 118, 0.3) 1px, transparent 1px);
+    linear-gradient(rgba(120, 130, 150, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 130, 150, 0.08) 1px, transparent 1px);
   background-size: 36px 36px;
 }
 
@@ -136,7 +137,7 @@ button {
   align-items: center;
   gap: 10px;
   padding: 0 4px 5px;
-  border-bottom: 1px solid rgba(75, 96, 124, 0.45);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .hmi-brand {
@@ -147,14 +148,13 @@ button {
 }
 
 .hmi-brand-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   flex: 0 0 auto;
   background:
-    linear-gradient(135deg, transparent 16%, rgba(255, 255, 255, 0.22) 17% 18%, transparent 19%),
-    radial-gradient(circle at 35% 28%, #fff1a3, var(--color-ac) 46%, #9a620b 80%);
-  box-shadow: 0 0 0 1px rgba(255, 194, 71, 0.34), 0 0 10px rgba(255, 194, 71, 0.16);
+    radial-gradient(circle at 35% 28%, #fff3c4, #fcd34d 50%, #f59e0b 88%);
+  box-shadow: 0 1px 3px rgba(245, 158, 11, 0.32);
 }
 
 .hmi-brand-name {
@@ -178,11 +178,12 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 5px 10px;
-  border: 1px solid rgba(75, 96, 124, 0.52);
+  gap: 12px;
+  padding: 6px 14px;
+  border: 1px solid var(--color-border);
   border-radius: 999px;
-  background: rgba(10, 15, 22, 0.9);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .hmi-pill {
@@ -198,11 +199,10 @@ button {
 }
 
 .hmi-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   flex: 0 0 auto;
-  box-shadow: 0 0 7px currentColor;
 }
 
 .hmi-dot--ok {
@@ -270,32 +270,32 @@ button {
 
 .status--normal {
   color: var(--color-running);
-  border: 1px solid rgba(66, 215, 131, 0.36);
-  background: rgba(66, 215, 131, 0.11);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  background: rgba(16, 185, 129, 0.12);
 }
 
 .status--standby {
   color: var(--color-standby);
-  border: 1px solid rgba(168, 179, 196, 0.28);
-  background: rgba(168, 179, 196, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(148, 163, 184, 0.14);
 }
 
 .status--warning {
   color: var(--color-warning);
-  border: 1px solid rgba(255, 212, 71, 0.34);
-  background: rgba(255, 212, 71, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: rgba(245, 158, 11, 0.12);
 }
 
 .status--fault {
   color: var(--color-fault);
-  border: 1px solid rgba(255, 89, 100, 0.38);
-  background: rgba(255, 89, 100, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.12);
 }
 
 .status--offline {
   color: var(--color-standby);
-  border: 1px solid rgba(82, 96, 113, 0.44);
-  background: rgba(82, 96, 113, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(148, 163, 184, 0.14);
 }
 
 .hmi-kpi-strip {
@@ -310,28 +310,18 @@ button {
   position: relative;
   min-width: 0;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  padding: 8px 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
   overflow: hidden;
   color: inherit;
   text-align: left;
-  border: 1px solid rgba(75, 96, 124, 0.54);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  background:
-    linear-gradient(180deg, rgba(22, 31, 43, 0.96), rgba(9, 14, 21, 0.98));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
-}
-
-.hmi-kpi-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--kpi-accent);
-  box-shadow: 0 0 8px var(--kpi-accent);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .hmi-kpi-card--button {
@@ -349,8 +339,8 @@ button {
 .hmi-pvmet-panel:hover,
 .hmi-pvmet-panel:focus-visible {
   outline: none;
-  border-color: rgba(34, 223, 245, 0.62);
-  box-shadow: 0 0 0 1px rgba(34, 223, 245, 0.12), 0 0 18px rgba(34, 223, 245, 0.1);
+  border-color: var(--color-border-2);
+  box-shadow: var(--shadow-card-hover);
 }
 
 .hmi-kpi-card--power { --kpi-accent: var(--color-ac); }
@@ -364,11 +354,18 @@ button {
 .hmi-panel-title,
 .hmi-node__label,
 .hmi-diagram__title {
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-size: 9px;
   font-weight: 850;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+.hmi-kpi-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .hmi-kpi-value {
@@ -408,15 +405,60 @@ button {
   display: -webkit-box;
   overflow: hidden;
   color: var(--color-warning);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
   line-height: 1.2;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
 .hmi-no-alarm {
-  color: var(--color-running);
+  color: var(--color-text-muted);
   font-family: var(--mono);
+}
+
+.hmi-kpi-icon {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--kpi-accent) 16%, white);
+  color: var(--kpi-accent);
+}
+
+.hmi-kpi-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.hmi-kpi-spark {
+  width: 96px;
+  height: 30px;
+  flex: 0 0 auto;
+  align-self: center;
+}
+
+.hmi-kpi-spark svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.hmi-kpi-spark-line {
+  fill: none;
+  stroke: var(--kpi-accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hmi-kpi-spark-area {
+  fill: var(--kpi-accent);
+  opacity: 0.16;
 }
 
 .hmi-diagram,
@@ -425,12 +467,10 @@ button {
 .hmi-alarm-list {
   min-width: 0;
   min-height: 0;
-  border: 1px solid rgba(76, 92, 114, 0.5);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  background: rgba(8, 12, 18, 0.94);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.032),
-    0 12px 28px rgba(0, 0, 0, 0.16);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .hmi-diagram {
@@ -445,11 +485,11 @@ button {
   content: "";
   position: absolute;
   inset: 0;
-  opacity: 0.16;
+  opacity: 0.55;
   pointer-events: none;
   background-image:
-    linear-gradient(rgba(75, 96, 124, 0.36) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(75, 96, 124, 0.36) 1px, transparent 1px);
+    linear-gradient(rgba(120, 130, 150, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 130, 150, 0.08) 1px, transparent 1px);
   background-size: 34px 34px;
 }
 
@@ -478,7 +518,6 @@ button {
   height: 6px;
   border-radius: 50%;
   background: var(--color-ac);
-  box-shadow: 0 0 9px var(--color-ac);
 }
 
 .hmi-diagram__legend {
@@ -507,12 +546,10 @@ button {
 
 .hmi-diagram__legend-bar--dc {
   background: var(--color-dc);
-  box-shadow: 0 0 7px var(--color-dc);
 }
 
 .hmi-diagram__legend-bar--ac {
   background: var(--color-ac);
-  box-shadow: 0 0 7px var(--color-ac);
 }
 
 .hmi-diagram__legend-dot {
@@ -520,7 +557,6 @@ button {
   height: 7px;
   border-radius: 50%;
   background: var(--color-running);
-  box-shadow: 0 0 8px var(--color-running);
 }
 
 .hmi-diagram__columns {
@@ -553,11 +589,9 @@ button {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid rgba(51, 66, 87, 0.65);
-  border-radius: 7px;
-  background:
-    linear-gradient(90deg, rgba(34, 223, 245, 0.04), transparent 24%, transparent 74%, rgba(255, 194, 71, 0.04)),
-    rgba(5, 9, 14, 0.82);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-2);
 }
 
 .hmi-flow-svg {
@@ -590,19 +624,19 @@ button {
 
 .hmi-flow-line-base--dc {
   stroke: var(--color-dc);
-  stroke-width: 3;
-  opacity: 0.38;
+  stroke-width: 3.2;
+  opacity: 0.32;
 }
 
 .hmi-flow-line-base--ac {
   stroke: var(--color-ac);
-  stroke-width: 3;
-  opacity: 0.38;
+  stroke-width: 3.2;
+  opacity: 0.32;
 }
 
 .hmi-flow-line-base--phase {
-  stroke-width: 3;
-  opacity: 0.34;
+  stroke-width: 3.2;
+  opacity: 0.3;
 }
 
 .hmi-flow-line-base--l1 { stroke: var(--color-l1); }
@@ -611,23 +645,23 @@ button {
 
 .hmi-flow-line-base--bypass {
   stroke: var(--color-ac);
-  stroke-width: 2.6;
-  opacity: 0.34;
+  stroke-width: 2.8;
+  opacity: 0.3;
 }
 
 .hmi-flow-line--dc {
   stroke: var(--color-dc);
-  filter: url("#hmi-dc-glow");
+  filter: none;
 }
 
 .hmi-flow-line--ac {
   stroke: var(--color-ac);
-  filter: url("#hmi-ac-glow");
+  filter: none;
 }
 
 .hmi-flow-line--phase {
-  stroke-width: 2.7;
-  filter: url("#hmi-ac-glow");
+  stroke-width: 3;
+  filter: none;
 }
 
 .hmi-flow-line--l1 { stroke: var(--color-l1); }
@@ -635,8 +669,8 @@ button {
 .hmi-flow-line--l3 { stroke: var(--color-l3); }
 
 .hmi-flow-line--live {
-  opacity: 0.62;
-  stroke-width: 2.4;
+  opacity: 0.85;
+  stroke-width: 3;
   stroke-dasharray: 8 8;
   stroke-dashoffset: 0;
   filter: none;
@@ -645,18 +679,20 @@ button {
 }
 
 .hmi-flow-line--idle {
-  opacity: 0.42;
+  opacity: 0.55;
+  stroke: #cbd5e1;
   filter: none;
 }
 
 .hmi-flow-line--alarm {
-  opacity: 0.74;
+  opacity: 0.85;
   stroke: var(--color-warning);
-  filter: url("#hmi-ac-glow");
+  filter: none;
 }
 
 .hmi-flow-line--offline {
-  opacity: 0.2;
+  opacity: 0.32;
+  stroke: #cbd5e1;
   filter: none;
 }
 
@@ -672,7 +708,7 @@ button {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 5;
+  stroke-width: 4.4;
   stroke-dasharray: 10 22;
   stroke-dashoffset: 0;
   opacity: 0;
@@ -682,22 +718,22 @@ button {
 }
 
 .hmi-flow-pulse--live {
-  opacity: 1;
+  opacity: 0.95;
   animation: hmi-flow-packet 0.85s linear infinite;
 }
 
 .hmi-flow-pulse--dc {
   stroke: var(--color-dc);
-  filter: url("#hmi-dc-glow");
+  filter: none;
 }
 
 .hmi-flow-pulse--ac {
   stroke: var(--color-ac);
-  filter: url("#hmi-ac-glow");
+  filter: none;
 }
 
 .hmi-flow-pulse--phase {
-  filter: url("#hmi-ac-glow");
+  filter: none;
 }
 
 .hmi-flow-pulse--l1 { stroke: var(--color-l1); }
@@ -705,11 +741,11 @@ button {
 .hmi-flow-pulse--l3 { stroke: var(--color-l3); }
 
 .hmi-flow-pulse--bypass {
-  filter: url("#hmi-ac-glow");
+  filter: none;
 }
 
 .hmi-flow-label-svg {
-  fill: var(--color-text-dim);
+  fill: var(--color-text-muted);
   font-family: var(--mono);
   font-size: 9px;
   font-weight: 800;
@@ -722,10 +758,10 @@ button {
   min-width: 0;
   overflow: hidden;
   color: var(--color-text);
-  border: 1px solid rgba(71, 88, 111, 0.66);
-  border-radius: 7px;
-  background: rgba(17, 25, 36, 0.94);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 button.hmi-node,
@@ -737,26 +773,13 @@ button.hmi-node,
 
 .hmi-node--pv {
   padding: 7px;
-  border-color: rgba(34, 223, 245, 0.28);
-  background:
-    linear-gradient(180deg, rgba(18, 27, 39, 0.92), rgba(9, 14, 21, 0.96)),
-    rgba(10, 15, 22, 0.96);
-}
-
-.hmi-node--pv::after,
-.hmi-node--dc::after,
-.hmi-node--ac::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 3px;
-  background: var(--flow-accent, var(--color-offline));
-  box-shadow: 0 0 12px var(--flow-accent, var(--color-offline));
+  border-color: var(--color-border);
+  background: var(--color-surface);
 }
 
 .hmi-node--pv span {
   display: block;
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-size: 8px;
   font-weight: 850;
   letter-spacing: 0.16em;
@@ -765,49 +788,51 @@ button.hmi-node,
 
 .hmi-pv-mini {
   margin-top: 6px;
+  padding: 4px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 3px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #dbeafe, #bfdbfe);
 }
 
 .hmi-pv-mini i {
   display: block;
-  height: 8px;
+  height: 9px;
   border-radius: 2px;
-  border: 1px solid rgba(34, 223, 245, 0.18);
-  background:
-    linear-gradient(180deg, rgba(36, 111, 145, 0.68), rgba(12, 47, 67, 0.72)),
-    #0b2738;
-  box-shadow: inset 0 0 8px rgba(34, 223, 245, 0.14);
+  background: #1e3a8a;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+
+.hmi-node--live .hmi-pv-mini {
+  background: linear-gradient(180deg, #93c5fd, #60a5fa);
 }
 
 .hmi-node--live .hmi-pv-mini i {
-  border-color: rgba(34, 223, 245, 0.34);
-  background:
-    linear-gradient(180deg, rgba(50, 151, 191, 0.82), rgba(14, 65, 91, 0.88)),
-    #0d3146;
-  box-shadow: inset 0 0 10px rgba(34, 223, 245, 0.26), 0 0 8px rgba(34, 223, 245, 0.12);
+  background: #1e40af;
+}
+
+.hmi-node--offline .hmi-pv-mini {
+  background: #e5e7eb;
+}
+
+.hmi-node--offline .hmi-pv-mini i {
+  background: #94a3b8;
 }
 
 .hmi-node--idle {
-  --flow-accent: var(--color-standby);
-  opacity: 0.78;
+  opacity: 0.85;
 }
 
 .hmi-node--alarm,
 .hmi-node--fault {
-  --flow-accent: var(--color-warning);
-  border-color: rgba(255, 89, 100, 0.58);
+  border-color: rgba(239, 68, 68, 0.45);
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.12), var(--shadow-card);
 }
 
 .hmi-node--offline {
-  --flow-accent: var(--color-offline);
-  opacity: 0.58;
-  filter: saturate(0.55);
-}
-
-.hmi-node--live {
-  --flow-accent: var(--color-running);
+  opacity: 0.75;
+  filter: saturate(0.5);
 }
 
 .hmi-node--plate {
@@ -819,7 +844,7 @@ button.hmi-node,
 }
 
 .hmi-node--dc {
-  border-color: rgba(34, 223, 245, 0.34);
+  border-color: var(--color-border);
 }
 
 .hmi-node--dc .hmi-node__label {
@@ -827,7 +852,7 @@ button.hmi-node,
 }
 
 .hmi-node--ac {
-  border-color: rgba(255, 194, 71, 0.34);
+  border-color: var(--color-border);
 }
 
 .hmi-node--ac .hmi-node__label {
@@ -835,7 +860,7 @@ button.hmi-node,
 }
 
 .hmi-node__arrow {
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-size: 11px;
 }
 
@@ -852,7 +877,7 @@ button.hmi-node,
 }
 
 .hmi-flow-metric span {
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-size: 8px;
   font-weight: 780;
   letter-spacing: 0.08em;
@@ -875,18 +900,9 @@ button.hmi-node,
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 3px;
-  padding: 7px 9px 9px;
+  gap: 4px;
+  padding: 8px 10px 10px;
   text-align: left;
-}
-
-.hmi-node--inverter::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 3px;
-  background: var(--device-accent, var(--color-offline));
-  box-shadow: 0 0 12px var(--device-accent, var(--color-offline));
 }
 
 .hmi-inv-title {
@@ -897,7 +913,7 @@ button.hmi-node,
 }
 
 .hmi-inv-model {
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-family: var(--mono);
   font-size: 8px;
   font-weight: 700;
@@ -908,15 +924,18 @@ button.hmi-node,
 .hmi-inv-load {
   color: var(--color-text-head);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 850;
   font-variant-numeric: tabular-nums;
 }
 
 .hmi-inv-status {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
   font-size: 9px;
   font-weight: 850;
   letter-spacing: 0.08em;
@@ -924,22 +943,34 @@ button.hmi-node,
 }
 
 .hmi-inv-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 8px currentColor;
 }
 
-.hmi-inv-status--ok    { color: var(--color-running); }
-.hmi-inv-status--warn  { color: var(--color-warning); }
-.hmi-inv-status--fault { color: var(--color-fault); animation: hmi-pulse 1s infinite; }
-.hmi-inv-status--off   { color: var(--color-offline); }
+.hmi-inv-status--ok {
+  color: var(--color-running);
+  background: rgba(16, 185, 129, 0.14);
+}
+.hmi-inv-status--warn {
+  color: var(--color-warning);
+  background: rgba(245, 158, 11, 0.14);
+}
+.hmi-inv-status--fault {
+  color: var(--color-fault);
+  background: rgba(239, 68, 68, 0.14);
+  animation: hmi-pulse 1s infinite;
+}
+.hmi-inv-status--off {
+  color: var(--color-standby);
+  background: rgba(148, 163, 184, 0.18);
+}
 
 .hmi-inv-bar {
-  height: 4px;
+  height: 9px;
   border-radius: 999px;
-  background: rgba(75, 96, 124, 0.32);
+  background: #eef1f6;
   overflow: hidden;
 }
 
@@ -949,15 +980,15 @@ button.hmi-node,
   transition: width 220ms ease;
 }
 
-.hmi-inv-bar__fill--ok    { background: linear-gradient(90deg, var(--color-running), #b6f5d0); }
-.hmi-inv-bar__fill--warn  { background: var(--color-warning); }
-.hmi-inv-bar__fill--fault { background: var(--color-fault); }
+.hmi-inv-bar__fill--ok    { background: linear-gradient(90deg, #34d399, #10b981); }
+.hmi-inv-bar__fill--warn  { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+.hmi-inv-bar__fill--fault { background: linear-gradient(90deg, #f87171, #ef4444); }
 .hmi-inv-bar__fill--off   { background: var(--color-offline); }
 
-.hmi-node--running { --device-accent: var(--color-running); }
-.hmi-node--standby { --device-accent: var(--color-standby); }
-.hmi-node--fault { --device-accent: var(--color-fault); }
-.hmi-node--offline { --device-accent: var(--color-offline); }
+.hmi-node--running { border-color: rgba(16, 185, 129, 0.3); }
+.hmi-node--standby { border-color: var(--color-border); }
+.hmi-node--fault   { border-color: rgba(239, 68, 68, 0.35); }
+.hmi-node--offline { border-color: var(--color-border); }
 
 .hmi-node__top {
   min-width: 0;
@@ -993,7 +1024,7 @@ button.hmi-node,
 .hmi-node__meta {
   min-width: 0;
   overflow: hidden;
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-size: 10px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1006,13 +1037,21 @@ button.hmi-node,
   font-family: var(--mono);
 }
 
+.hmi-node__power {
+  color: var(--color-text-head);
+}
+
+.hmi-node__power span {
+  color: var(--color-text-muted);
+}
+
 .hmi-node--sdm {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 7px 9px;
+  padding: 8px 10px;
   text-align: left;
-  border-color: rgba(255, 194, 71, 0.38);
+  border-color: var(--color-border);
 }
 
 .hmi-sdm-title {
@@ -1034,15 +1073,15 @@ button.hmi-node,
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
+  padding: 2px 7px;
   color: var(--color-running);
   font-family: var(--mono);
   font-size: 8px;
   font-weight: 850;
   letter-spacing: 0.1em;
-  border: 1px solid rgba(66, 215, 131, 0.32);
+  border: 1px solid rgba(16, 185, 129, 0.3);
   border-radius: 999px;
-  background: rgba(66, 215, 131, 0.08);
+  background: rgba(16, 185, 129, 0.12);
 }
 
 .hmi-sdm-tag::before {
@@ -1051,7 +1090,6 @@ button.hmi-node,
   height: 5px;
   border-radius: 50%;
   background: var(--color-running);
-  box-shadow: 0 0 6px var(--color-running);
 }
 
 .hmi-sdm-phases {
@@ -1067,7 +1105,7 @@ button.hmi-node,
   align-items: center;
   gap: 5px;
   padding-bottom: 3px;
-  border-bottom: 1px dashed rgba(75, 96, 124, 0.45);
+  border-bottom: 1px dashed var(--color-border);
 }
 
 .hmi-sdm-phase strong {
@@ -1082,15 +1120,15 @@ button.hmi-node,
 }
 
 .hmi-phase-badge {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
-  color: #071015;
+  border-radius: 6px;
+  color: #ffffff;
   font-size: 10px;
-  font-weight: 950;
+  font-weight: 900;
 }
 
 .hmi-phase-badge--l1 { background: var(--color-l1); }
@@ -1102,17 +1140,17 @@ button.hmi-node,
   grid-template-columns: 1fr;
   gap: 4px;
   padding-top: 5px;
-  border-top: 1px solid rgba(75, 96, 124, 0.45);
+  border-top: 1px solid var(--color-border);
 }
 
 .hmi-sdm-sum {
   margin-top: auto;
   display: grid;
   gap: 1px;
-  padding: 5px 7px;
-  border: 1px solid rgba(255, 194, 71, 0.28);
+  padding: 6px 8px;
+  border: 1px solid rgba(245, 158, 11, 0.28);
   border-radius: 6px;
-  background: rgba(255, 194, 71, 0.06);
+  background: rgba(245, 158, 11, 0.08);
 }
 
 .hmi-sdm-sum span {
@@ -1129,7 +1167,6 @@ button.hmi-node,
   font-size: clamp(14px, 1.15vw, 17px);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 12px rgba(255, 194, 71, 0.35);
 }
 
 .hmi-sdm-sum em {
@@ -1145,19 +1182,17 @@ button.hmi-node,
   align-items: center;
   justify-content: flex-start;
   gap: 5px;
-  padding: 9px 8px 8px;
-  border-color: rgba(66, 215, 131, 0.36);
-  background:
-    linear-gradient(180deg, rgba(18, 27, 39, 0.92), rgba(9, 14, 21, 0.96)),
-    rgba(10, 15, 22, 0.96);
+  padding: 10px 9px 9px;
+  border-color: var(--color-border);
+  background: var(--color-surface);
   text-align: center;
 }
 
 .hmi-grid-label {
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-size: 9px;
   font-weight: 850;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
 }
 
@@ -1175,17 +1210,16 @@ button.hmi-node,
 .hmi-grid-power strong {
   font-size: clamp(18px, 1.55vw, 23px);
   font-weight: 900;
-  text-shadow: 0 0 14px rgba(66, 215, 131, 0.32);
 }
 
 .hmi-grid-power span {
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-size: 12px;
   margin-left: 4px;
 }
 
 .hmi-grid-sub {
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-family: var(--mono);
   font-size: 10px;
   font-weight: 700;
@@ -1201,38 +1235,30 @@ button.hmi-node,
 .hmi-grid-energy {
   margin-top: auto;
   align-self: stretch;
-  padding: 4px 7px;
+  padding: 5px 8px;
   color: var(--color-text-dim);
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  border: 1px solid rgba(75, 96, 124, 0.45);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: rgba(8, 12, 18, 0.66);
+  background: var(--color-surface-3);
   cursor: pointer;
 }
 
 .hmi-grid-energy:hover,
 .hmi-grid-energy:focus-visible {
   outline: none;
-  border-color: rgba(34, 223, 245, 0.62);
+  border-color: var(--color-border-2);
   color: var(--color-text-head);
 }
 
-.hmi-grid-tower {
-  width: min(74px, 100%);
-  height: 46px;
+.hmi-grid-scene {
+  width: min(150px, 100%);
+  height: 70px;
   justify-self: center;
   align-self: center;
-  color: var(--color-standby);
-  stroke-width: 2;
-  filter: drop-shadow(0 0 7px rgba(255, 194, 71, 0.18));
-}
-
-.hmi-grid-tower__nodes {
-  fill: var(--color-ac);
-  filter: drop-shadow(0 0 4px var(--color-ac));
 }
 
 .hmi-bottom-grid {
@@ -1282,7 +1308,7 @@ button.hmi-node,
 
 .hmi-panel-ts {
   margin-left: auto;
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-family: var(--mono);
   font-size: 9px;
   white-space: nowrap;
@@ -1302,7 +1328,7 @@ button.hmi-node,
 .hmi-pvmet-row span,
 .hmi-system-panel__grid span {
   display: block;
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-size: 8px;
   font-weight: 850;
   letter-spacing: 0.11em;
@@ -1324,49 +1350,50 @@ button.hmi-node,
 }
 
 .hmi-pvmet-irr-bar {
-  height: 4px;
-  margin-top: 5px;
+  position: relative;
+  height: 6px;
+  margin-top: 6px;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(75, 96, 124, 0.42);
+  background:
+    repeating-linear-gradient(90deg, #e2e7ef 0 6px, transparent 6px 9px),
+    #f1f4f9;
 }
 
 .hmi-pvmet-irr-fill {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--color-ac), #fff1a3);
+  background: linear-gradient(90deg, #fde68a, #f59e0b);
 }
 
 .hmi-pvmet-temp-meter {
-  height: 5px;
-  margin-top: 5px;
+  position: relative;
+  height: 6px;
+  margin-top: 6px;
   overflow: hidden;
   border-radius: 999px;
   background:
-    linear-gradient(90deg, rgba(79, 195, 247, 0.14), rgba(66, 215, 131, 0.14), rgba(255, 212, 71, 0.14), rgba(255, 89, 100, 0.14)),
-    rgba(75, 96, 124, 0.34);
+    repeating-linear-gradient(90deg, #e2e7ef 0 6px, transparent 6px 9px),
+    #f1f4f9;
 }
 
 .hmi-pvmet-temp-fill {
   height: 100%;
   min-width: 3px;
   border-radius: inherit;
-  transition: width 220ms ease, background-color 220ms ease, box-shadow 220ms ease;
+  transition: width 220ms ease, background-color 220ms ease;
 }
 
 .hmi-pvmet-temp-fill--normal {
-  background: linear-gradient(90deg, #4fc3f7, var(--color-running));
-  box-shadow: 0 0 9px rgba(66, 215, 131, 0.34);
+  background: linear-gradient(90deg, #6ee7b7, #10b981);
 }
 
 .hmi-pvmet-temp-fill--warm {
-  background: linear-gradient(90deg, var(--color-running), var(--color-warning));
-  box-shadow: 0 0 9px rgba(255, 212, 71, 0.32);
+  background: linear-gradient(90deg, #fcd34d, #f59e0b);
 }
 
 .hmi-pvmet-temp-fill--hot {
-  background: linear-gradient(90deg, var(--color-warning), var(--color-fault));
-  box-shadow: 0 0 10px rgba(255, 89, 100, 0.38);
+  background: linear-gradient(90deg, #fca5a5, #ef4444);
 }
 
 .hmi-pvmet-temp-fill--offline {
@@ -1385,8 +1412,10 @@ button.hmi-node,
 }
 
 .hmi-system-panel__wide strong {
-  color: var(--color-warning);
+  color: var(--color-text-dim);
   font-size: clamp(12px, 0.95vw, 14px);
+  font-family: var(--font);
+  font-weight: 600;
   white-space: normal;
 }
 
@@ -1401,10 +1430,37 @@ button.hmi-node,
   min-height: 0;
   display: grid;
   place-items: center;
-  color: var(--color-text-dim);
-  border: 1px dashed rgba(75, 96, 124, 0.48);
-  border-radius: 7px;
-  background: rgba(19, 27, 37, 0.45);
+  color: var(--color-text-muted);
+  border: 1px dashed var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-2);
+}
+
+.hmi-alarm-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.hmi-alarm-empty__icon {
+  width: 36px;
+  height: 36px;
+  color: var(--color-running);
+}
+
+.hmi-alarm-empty__title {
+  color: var(--color-text-head);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hmi-alarm-empty__sub {
+  color: var(--color-text-muted);
+  font-size: 10px;
 }
 
 .hmi-alarm-list__items {
@@ -1423,12 +1479,12 @@ button.hmi-node,
   grid-template-columns: 62px minmax(72px, 104px) minmax(0, 1fr) auto;
   gap: 6px;
   align-items: center;
-  min-height: 26px;
-  padding: 4px 6px;
-  border: 1px solid rgba(75, 96, 124, 0.45);
+  min-height: 28px;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border);
   border-left: 3px solid var(--alarm-accent, var(--color-standby));
   border-radius: 6px;
-  background: rgba(19, 27, 37, 0.76);
+  background: var(--color-surface-2);
   font-size: 10px;
 }
 
@@ -1447,7 +1503,7 @@ button.hmi-node,
 
 .hmi-alarm-item__code,
 .hmi-alarm-item__device {
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-family: var(--mono);
   font-size: 9px;
 }
@@ -1472,7 +1528,7 @@ button.hmi-node,
   display: grid;
   place-items: center;
   padding: 14px;
-  background: rgba(0, 0, 0, 0.66);
+  background: rgba(15, 23, 42, 0.35);
   backdrop-filter: blur(3px);
 }
 
@@ -1482,10 +1538,10 @@ button.hmi-node,
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(75, 96, 124, 0.7);
-  border-radius: 8px;
-  background: #0a1017;
-  box-shadow: 0 18px 58px rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22);
 }
 
 .hmi-modal__header {
@@ -1494,8 +1550,8 @@ button.hmi-node,
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  border-bottom: 1px solid rgba(75, 96, 124, 0.48);
-  background: rgba(19, 27, 37, 0.78);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
 }
 
 .hmi-modal__header h2 {
@@ -1506,25 +1562,26 @@ button.hmi-node,
 }
 
 .hmi-modal__header span {
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-family: var(--mono);
   font-size: 11px;
 }
 
 .hmi-modal__close {
   min-height: 30px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   color: var(--color-text-head);
-  border: 1px solid rgba(75, 96, 124, 0.62);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
-  background: rgba(10, 15, 22, 0.84);
+  background: var(--color-surface);
   cursor: pointer;
 }
 
 .hmi-modal__close:hover,
 .hmi-modal__close:focus-visible {
   outline: none;
-  border-color: rgba(255, 194, 71, 0.72);
+  border-color: var(--color-border-2);
+  background: var(--color-surface-3);
 }
 
 .hmi-modal__body {
@@ -1547,15 +1604,15 @@ button.hmi-node,
 .hmi-detail-alarms {
   min-width: 0;
   padding: 8px;
-  border: 1px solid rgba(75, 96, 124, 0.46);
-  border-radius: 7px;
-  background: rgba(19, 27, 37, 0.64);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-2);
 }
 
 .hmi-detail-row span,
 .hmi-detail-alarms > span {
   display: block;
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-size: 10px;
   font-weight: 850;
   letter-spacing: 0.1em;
@@ -1588,7 +1645,7 @@ button.hmi-node,
   gap: 8px;
   align-items: center;
   padding-top: 8px;
-  border-top: 1px dashed rgba(75, 96, 124, 0.45);
+  border-top: 1px dashed var(--color-border);
 }
 
 .hmi-detail-alarm b {
@@ -1599,7 +1656,7 @@ button.hmi-node,
 }
 
 .hmi-detail-alarm span {
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
   font-family: var(--mono);
   font-size: 11px;
 }
@@ -1634,9 +1691,9 @@ button.hmi-node,
 .hmi-seg {
   display: inline-flex;
   padding: 2px;
-  border: 1px solid rgba(75, 96, 124, 0.55);
+  border: 1px solid var(--color-border);
   border-radius: 7px;
-  background: rgba(8, 12, 18, 0.66);
+  background: var(--color-surface-3);
 }
 
 .hmi-seg-btn {
@@ -1652,21 +1709,107 @@ button.hmi-node,
 
 .hmi-seg-btn--active {
   color: var(--color-text-head);
-  background: rgba(34, 223, 245, 0.16);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .hmi-chart-placeholder {
   min-height: 220px;
   display: grid;
   place-items: center;
-  color: var(--color-text-dim);
-  border: 1px dashed rgba(75, 96, 124, 0.48);
+  color: var(--color-text-muted);
+  border: 1px dashed var(--color-border);
   border-radius: 8px;
-  background: rgba(19, 27, 37, 0.38);
+  background: var(--color-surface-2);
 }
 
 .hmi-chart-placeholder--err {
   color: var(--color-fault);
+}
+
+/* System status panel — hero rows */
+.hmi-system-hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.hmi-system-hero__cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hmi-system-hero__icon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-surface-3);
+  color: var(--color-text-dim);
+}
+
+.hmi-system-hero__icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.hmi-system-hero__icon--bell {
+  background: color-mix(in srgb, var(--color-fault) 14%, white);
+  color: var(--color-fault);
+}
+
+.hmi-system-hero__label {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hmi-system-hero__value {
+  display: block;
+  color: var(--color-text-head);
+  font-family: var(--mono);
+  font-size: clamp(15px, 1.1vw, 19px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.hmi-system-hero__sub {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.hmi-system-hero__sub span {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 8px;
+  font-weight: 850;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.hmi-system-hero__sub strong {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--color-text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+/* Inverter GENERATING-style pill (keeps existing class) */
+.hmi-node--inverter button {
+  cursor: pointer;
 }
 
 @media (max-height: 780px) and (min-width: 821px) {

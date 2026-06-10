@@ -105,6 +105,24 @@ def test_sdm_uses_float32_no_scale_address() -> None:
     assert p_total.fc == 4
 
 
+def test_sdm_power_tags_invert_meter_export_sign_only() -> None:
+    devices = {d.id: d for d in load_config(REAL_YAML)}
+    regs = {r.tag: r for r in devices["SDM630"].register_group.registers}
+    inverted_power_tags = {
+        "SDM_P_L1",
+        "SDM_P_L2",
+        "SDM_P_L3",
+        "SDM_P_Total",
+    }
+
+    for tag in inverted_power_tags:
+        assert regs[tag].display_scale == pytest.approx(-0.001)
+
+    assert regs["SDM_U_L1"].display_scale is None
+    assert regs["SDM_I_L1"].display_scale is None
+    assert regs["SDM_E_Total"].display_scale is None
+
+
 def test_pvmet_literal_scale_factor_preserved() -> None:
     devices = {d.id: d for d in load_config(REAL_YAML)}
     ambient = next(

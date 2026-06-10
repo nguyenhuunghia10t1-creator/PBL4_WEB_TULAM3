@@ -160,11 +160,12 @@ export function HistoryChart({
               return [`${value.toFixed(2)}`, name as string];
             }}
             contentStyle={{
-              background: "#121821",
-              border: "1px solid #1f2832",
+              background: "#ffffff",
+              border: "1px solid #e2e7ef",
               borderRadius: 6,
               fontSize: 12,
-              color: "#e7eef7",
+              color: "#1f2a37",
+              boxShadow: "0 4px 12px rgba(15, 23, 42, 0.08)",
             }}
           />
           <Legend />

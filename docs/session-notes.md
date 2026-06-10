@@ -84,6 +84,8 @@ Current app state:
 - Stage 4 SCADA Pro one-screen refinement: frontend lint/build PASS; backend contract files khong doi.
 - Pre-lab decoder hardening: `backend/tests/test_decoders.py` 30/30 PASS; `backend/tests` 190/190 PASS khi dung `--basetemp=backend\.pytest_tmp_run`.
 - Process diagram dual-layer fix: `npm.cmd --prefix frontend run build` PASS; warning chunk-size van la warning-only.
+- SDM630 power sign convention: backend focused tests 78/78 PASS; frontend build PASS, warning chunk-size van la warning-only.
+- AC OUT compact display: frontend lint/build PASS; warning chunk-size van la warning-only.
 
 ## Thay doi chinh theo moc thoi gian
 
@@ -121,6 +123,26 @@ Current app state:
 
 - `CLAUDE.md` da duoc rut gon thanh router + hard contracts de giam token nhung van giu contract chinh.
 - `docs/session-notes.md` duoc rut gon thanh current status + verified milestones + decision log ngan gon.
+
+### 2026-06-10 - SDM630 power sign convention
+
+- Changed `backend/device_config.yaml`: chi 4 tag cong suat SDM630 (`SDM_P_L1`, `SDM_P_L2`, `SDM_P_L3`, `SDM_P_Total`) doi `display_scale` tu `0.001` sang `-0.001`.
+- Behavior moi: SDM630 raw power am khi PV export se hien thi duong tren HMI; `P_total` van giu cong thuc backend `SDM_P_Total + INV4_Pac`. Khong dao dau voltage/current/frequency/PF/energy hay inverter power.
+- Updated `tools/sim/modbus_simulator.py` de simulator phat raw SDM630 power am khi PV dang phat; sau scale moi HMI demo van hien thi duong.
+- Updated `docs/device_register_map_v1_5.md`, `backend/tests/test_register_map.py`, va `backend/tests/test_poller.py` de ghi nhan/verify quy uoc dau moi.
+- Verify:
+  - `py -3 -m pytest backend/tests/test_register_map.py backend/tests/test_poller.py backend/tests/test_realtime.py -p no:cacheprovider --basetemp=backend\.pytest_tmp_sdm_sign` -> 78/78 PASS.
+  - `npm.cmd --prefix frontend run build` -> PASS; Vite chunk-size warning only.
+- Residual risk: can xac nhan lai tren thiet bi that. Neu sau nay SDM630/CT dau day doi chieu va meter tra power phat la duong san, can revert scale ve `0.001` hoac bien thanh option config.
+
+### 2026-06-10 - AC OUT compact display
+
+- Changed `frontend/src/components/ProcessDiagram.tsx`: AC OUT card trong process diagram chi hien `V`, `P`, `F`; dong `I`/`Iac` khong con hien tren card nho.
+- Backend/data contract khong doi: `HmiInverter.Iac` van giu trong payload va inverter detail modal van con hien `Iac` khi can xem chi tiet.
+- Verify:
+  - `npm.cmd --prefix frontend run lint` -> PASS.
+  - `npm.cmd --prefix frontend run build` -> PASS; Vite chunk-size warning only.
+- Residual risk: chua chup lai browser screenshot sau thay doi; can nhin UI thuc te neu muon can chinh them khoang trong cua card AC OUT.
 
 ## Run/verify notes
 
@@ -161,4 +183,3 @@ Known verification note: tren may Windows nay, pytest co the fail voi OS temp AC
 - Chi update sau khi work da hoan tat va co verify.
 - Ghi ngan: changed files, behavior chinh, lenh verify, residual risk.
 - Khong bien file nay thanh audit dai; neu can chi tiet, tao/giu tai lieu rieng va link den do.
-

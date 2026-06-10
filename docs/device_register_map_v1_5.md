@@ -456,6 +456,8 @@ SDM630 trả về `Float32 IEEE754`, mỗi giá trị chiếm 2 register 16-bit 
 
 > **Lưu ý byte order:** Manual SDM630 quy định `most significant register first` (big-endian word order) là mặc định. Nếu đọc ra giá trị vô lý (ví dụ điện áp = 3.14e+28 V), kiểm tra cấu hình register order trên chính thiết bị SDM630 (normal/reversed) — đây là setting của meter, không phải lỗi gateway. Không mặc định kết luận gateway đảo byte.
 
+> **Quy ước dấu HMI:** SDM630 lab đang trả công suất âm khi hệ PV phát/export. Backend giữ nguyên raw meter value và dùng `display_scale: -0.001` cho `SDM_P_L1`, `SDM_P_L2`, `SDM_P_L3`, `SDM_P_Total` để HMI hiển thị công suất phát là số dương. Không áp dụng đảo dấu cho voltage/current/frequency/PF/energy.
+
 #### Hàm decode chuẩn — dùng `struct` (portable, không phụ thuộc version pymodbus)
 
 ```python
@@ -492,11 +494,11 @@ SDM_I_L1    = decode_float32_be([reg[6], reg[7]])          # pymodbus addr 6..7
 SDM_I_L2    = decode_float32_be([reg[8], reg[9]])          # pymodbus addr 8..9
 SDM_I_L3    = decode_float32_be([reg[10], reg[11]])        # pymodbus addr 10..11
 
-SDM_P_L1    = decode_float32_be([reg[12], reg[13]]) / 1000 # W → kW
-SDM_P_L2    = decode_float32_be([reg[14], reg[15]]) / 1000
-SDM_P_L3    = decode_float32_be([reg[16], reg[17]]) / 1000
+SDM_P_L1    = decode_float32_be([reg[12], reg[13]]) * -0.001 # W -> kW, invert export sign
+SDM_P_L2    = decode_float32_be([reg[14], reg[15]]) * -0.001
+SDM_P_L3    = decode_float32_be([reg[16], reg[17]]) * -0.001
 
-SDM_P_Total = decode_float32_be(result_52.registers) / 1000  # addr 52..53
+SDM_P_Total = decode_float32_be(result_52.registers) * -0.001  # addr 52..53
 SDM_Freq    = decode_float32_be(result_70.registers)          # addr 70..71
 SDM_PF      = decode_float32_be(result_62.registers)          # addr 62..63
 SDM_E_Total = decode_float32_be(result_342.registers)         # addr 342..343
@@ -1055,7 +1057,7 @@ register_groups:
       data_type: "float32"
       source_unit: "W"
       display_unit: "kW"
-      display_scale: 0.001
+      display_scale: -0.001
 
     - tag: "SDM_P_L2"
       register: 30015
@@ -1065,7 +1067,7 @@ register_groups:
       data_type: "float32"
       source_unit: "W"
       display_unit: "kW"
-      display_scale: 0.001
+      display_scale: -0.001
 
     - tag: "SDM_P_L3"
       register: 30017
@@ -1075,7 +1077,7 @@ register_groups:
       data_type: "float32"
       source_unit: "W"
       display_unit: "kW"
-      display_scale: 0.001
+      display_scale: -0.001
 
     - tag: "SDM_P_Total"
       register: 30053
@@ -1085,7 +1087,7 @@ register_groups:
       data_type: "float32"
       source_unit: "W"
       display_unit: "kW"
-      display_scale: 0.001
+      display_scale: -0.001
 
     - tag: "SDM_PF"
       register: 30063

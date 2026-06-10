@@ -252,7 +252,6 @@ function AcCard({
         <span className="hmi-node__arrow" aria-hidden="true">▸</span>
       </div>
       <MetricRow label="V" value={fmt(inverter?.Uac, 1, " V")} />
-      <MetricRow label="I" value={fmt(inverter?.Iac, 2, " A")} />
       <MetricRow label="P" value={fmt(inverter?.Pac, 2, " kW")} />
       <MetricRow label="F" value={fmt(inverter?.Freq, 2, " Hz")} />
     </div>
@@ -387,24 +386,47 @@ function UtilityGridPanel({
 }) {
   return (
     <div className="hmi-node hmi-node--grid-total" style={boxStyle(BOX.grid)}>
-      <svg className="hmi-grid-tower" viewBox="0 0 80 72" aria-hidden="true">
-        <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M24 64 40 10 56 64" />
-          <path d="M24 64h32" />
-          <path d="M30 46h20" />
-          <path d="M34 34h12" />
-          <path d="M18 34h44" />
-          <path d="M24 24h32" />
-          <path d="M30 46 50 64M50 46 30 64M34 34 46 46M46 34 34 46" />
+      <svg className="hmi-grid-scene" viewBox="0 0 220 110" aria-hidden="true">
+        {/* Tree */}
+        <ellipse cx="22" cy="74" rx="14" ry="18" fill="#86efac" />
+        <ellipse cx="14" cy="64" rx="10" ry="12" fill="#a7f3d0" />
+        <ellipse cx="30" cy="62" rx="10" ry="12" fill="#a7f3d0" />
+        <rect x="20" y="84" width="4" height="14" fill="#92400e" />
+
+        {/* Ground line */}
+        <line x1="0" y1="100" x2="220" y2="100" stroke="#cbd5e1" strokeWidth="1" />
+
+        {/* House */}
+        <path d="M50 100 L50 70 L80 48 L110 70 L110 100 Z" fill="#fef3c7" stroke="#f59e0b" strokeWidth="1.5" strokeLinejoin="round" />
+        {/* Roof line accent */}
+        <path d="M50 70 L80 48 L110 70" fill="none" stroke="#d97706" strokeWidth="1.5" strokeLinejoin="round" />
+        {/* Door */}
+        <rect x="74" y="80" width="12" height="20" fill="#92400e" />
+        {/* Windows */}
+        <rect x="58" y="76" width="10" height="10" fill="#bae6fd" stroke="#0284c7" strokeWidth="0.8" />
+        <rect x="92" y="76" width="10" height="10" fill="#bae6fd" stroke="#0284c7" strokeWidth="0.8" />
+
+        {/* Power line dashed from tower top to house roof */}
+        <line x1="80" y1="48" x2="170" y2="34" stroke="#94a3b8" strokeWidth="1.2" strokeDasharray="4 3" />
+
+        {/* Utility tower */}
+        <g stroke="#475569" strokeWidth="1.6" strokeLinecap="round" fill="none">
+          <path d="M158 100 L170 30 L182 100" />
+          <path d="M162 80 L178 80" />
+          <path d="M158 100 L182 100" />
+          <path d="M150 56 L190 56" />
+          <path d="M154 42 L186 42" />
+          <path d="M162 80 L178 64 M178 80 L162 64" />
+          <path d="M164 62 L176 50 M176 62 L164 50" />
         </g>
-        <g className="hmi-grid-tower__nodes">
-          <circle cx="18" cy="34" r="2.2" />
-          <circle cx="62" cy="34" r="2.2" />
-          <circle cx="24" cy="24" r="2.2" />
-          <circle cx="56" cy="24" r="2.2" />
+        <g fill="#f59e0b">
+          <circle cx="150" cy="56" r="2" />
+          <circle cx="190" cy="56" r="2" />
+          <circle cx="154" cy="42" r="2" />
+          <circle cx="186" cy="42" r="2" />
         </g>
       </svg>
-      <div className="hmi-grid-label">UTILITY GRID</div>
+      <div className="hmi-grid-label">Building / Utility Grid</div>
       <button
         type="button"
         className="hmi-grid-power"
@@ -416,13 +438,6 @@ function UtilityGridPanel({
       <div className="hmi-grid-sub">
         {fmt(voltage, 0, " V")} <em>·</em> {fmt(freq, 2, " Hz")}
       </div>
-      <button
-        type="button"
-        className="hmi-grid-energy"
-        onClick={() => onOpenHistory?.("E_total")}
-      >
-        E_total ›
-      </button>
     </div>
   );
 }
@@ -558,9 +573,6 @@ function FlowOverlay({
           d={bypassPath}
         />
       </g>
-      <text className="hmi-flow-label-svg" x={x.acR + 18} y={inv4RailY - 14}>
-        INV-4 + DC1 (single-phase bypass)
-      </text>
     </svg>
   );
 }

@@ -165,8 +165,8 @@ async def test_poll_once_decodes_sdm_p_total_correctly() -> None:
     pool = _FakePool()
     for block in plan.blocks:
         regs = [0] * block.count
-        # SDM_P_Total at addr 52..53 (float32 BE). 0x43DC0000 → 440.0 W
-        # → display_scale 0.001 → 0.44 kW.
+        # SDM_P_Total at addr 52..53 (float32 BE). 0x43DC0000 -> 440.0 W
+        # -> display_scale -0.001 -> -0.44 kW.
         if block.start <= 52 < block.start + block.count:
             regs[52 - block.start] = 0x43DC
             regs[53 - block.start] = 0x0000
@@ -181,7 +181,7 @@ async def test_poll_once_decodes_sdm_p_total_correctly() -> None:
 
     state = await store.get_state(sdm.id)
     assert state.comm_status == STATUS_RUNNING
-    assert state.tags["SDM_P_Total"] == pytest.approx(0.44)
+    assert state.tags["SDM_P_Total"] == pytest.approx(-0.44)
 
 
 @pytest.mark.asyncio

@@ -1,3 +1,5 @@
+import { KpiIcon } from "./KpiIcon";
+import { KpiSparkline } from "./KpiSparkline";
 import type { HmiKpi, HmiSystemStatus } from "../types/hmi";
 
 export type HistoryMetric = "P_total" | "E_total";
@@ -38,12 +40,16 @@ export function KpiStrip({ kpi, onOpenHistory }: Props) {
         className="hmi-kpi-card hmi-kpi-card--power hmi-kpi-card--button"
         onClick={() => onOpenHistory?.("P_total")}
       >
-        <span className="hmi-kpi-label">P_total</span>
-        <div className="hmi-kpi-value">
-          {fmt(kpi.P_total, 2)}
-          <span className="hmi-kpi-unit">kW</span>
+        <KpiIcon kind="chart" />
+        <div className="hmi-kpi-body">
+          <span className="hmi-kpi-label">P_total</span>
+          <div className="hmi-kpi-value">
+            {fmt(kpi.P_total, 2)}
+            <span className="hmi-kpi-unit">kW</span>
+          </div>
+          <span className="hmi-kpi-sub">Trend</span>
         </div>
-        <span className="hmi-kpi-sub">Trend</span>
+        <KpiSparkline metric="P_total" />
       </button>
 
       <button
@@ -51,29 +57,40 @@ export function KpiStrip({ kpi, onOpenHistory }: Props) {
         className="hmi-kpi-card hmi-kpi-card--energy hmi-kpi-card--button"
         onClick={() => onOpenHistory?.("E_total")}
       >
-        <span className="hmi-kpi-label">E_total</span>
-        <div className="hmi-kpi-value">
-          {fmt(kpi.E_total, 1)}
-          <span className="hmi-kpi-unit">kWh</span>
+        <KpiIcon kind="bolt" />
+        <div className="hmi-kpi-body">
+          <span className="hmi-kpi-label">E_total</span>
+          <div className="hmi-kpi-value">
+            {fmt(kpi.E_total, 1)}
+            <span className="hmi-kpi-unit">kWh</span>
+          </div>
+          <span className="hmi-kpi-sub">Trend</span>
         </div>
-        <span className="hmi-kpi-sub">Trend</span>
+        <KpiSparkline metric="E_total" />
       </button>
 
       <div className={`hmi-kpi-card hmi-kpi-card--${statusTone(kpi.System_Status)}`}>
-        <span className="hmi-kpi-label">System_Status</span>
-        <div className="hmi-kpi-status">
-          <span className={`hmi-status-badge ${statusClassName(kpi.System_Status)}`}>
-            {kpi.System_Status}
-          </span>
+        <KpiIcon kind="check" />
+        <div className="hmi-kpi-body">
+          <span className="hmi-kpi-label">System Status</span>
+          <div className="hmi-kpi-status">
+            <span className={`hmi-status-badge ${statusClassName(kpi.System_Status)}`}>
+              {kpi.System_Status}
+            </span>
+          </div>
+          <span className="hmi-kpi-sub">Payload state</span>
         </div>
-        <span className="hmi-kpi-sub">Payload state</span>
       </div>
 
-      <div className={`hmi-kpi-card ${kpi.Active_Alarm ? "hmi-kpi-card--warn" : "hmi-kpi-card--ok"}`}>
-        <span className="hmi-kpi-label">Active_Alarm</span>
-        <span className={kpi.Active_Alarm ? "hmi-active-alarm" : "hmi-no-alarm"}>
-          {kpi.Active_Alarm ?? "--"}
-        </span>
+      <div className={`hmi-kpi-card ${kpi.Active_Alarm ? "hmi-kpi-card--fault" : "hmi-kpi-card--ok"}`}>
+        <KpiIcon kind="bell" />
+        <div className="hmi-kpi-body">
+          <span className="hmi-kpi-label">Active Alarm</span>
+          <span className={kpi.Active_Alarm ? "hmi-active-alarm" : "hmi-no-alarm"}>
+            {kpi.Active_Alarm ?? "--"}
+          </span>
+          <span className="hmi-kpi-sub">{kpi.Active_Alarm ? "Attention required" : "No active alarms"}</span>
+        </div>
       </div>
     </div>
   );
